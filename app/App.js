@@ -7,10 +7,6 @@
 
 import { useEffect, useState } from 'react';
 
-// SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-// PSEUDOCODE (REMOVE DEEP LINK IMPORT):
-// 1. REMOVE the expo-linking import below since password reset will use an email OTP code instead of a deep link
-import * as Linking from 'expo-linking';
 
 import { View, Text, ActivityIndicator, Button, Alert } from 'react-native';
 import { createTables } from './database/schema';
@@ -56,7 +52,7 @@ const Stack = createNativeStackNavigator();
 
 // --- SPRINT 3 (Marie) - REQUIREMENT 12 ---
 // inner navigator component so stack headers can read the active theme from context
-function AppNavigator({ isPasswordRecovery, session }) {
+function AppNavigator({ isPasswordRecovery, session, setIsPasswordRecovery }) {
     
     // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
     // PSEUDOCODE (UPDATE NAVIGATOR PROPS & STACK LOGIC FOR OTP RECOVERY):
@@ -83,12 +79,7 @@ function AppNavigator({ isPasswordRecovery, session }) {
                     contentStyle: { backgroundColor: theme.colors.background },
                 }}
             >
-                {isPasswordRecovery ? (
-                    <Stack.Screen
-                        name="ResetPassword"
-                        component={ResetPasswordScreen}
-                    />
-                ) : session ? (
+                {session && !isPasswordRecovery ? (
                     <>
                         <Stack.Screen name="Home" component={HomeScreen} />
                         <Stack.Screen name="Collection" component={CollectionScreen} />
@@ -103,6 +94,14 @@ function AppNavigator({ isPasswordRecovery, session }) {
                         <Stack.Screen name="Login" component={LoginScreen} />
                         <Stack.Screen name="SignUp" component={SignUpScreen} />
                         <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+                        <Stack.Screen name="ResetPassword">
+                            {(props) => (
+                                <ResetPasswordScreen
+                                    {...props}
+                                    setIsPasswordRecovery={setIsPasswordRecovery}
+                                />
+                            )}
+                        </Stack.Screen>
                     </>
                 )}
             </Stack.Navigator>
@@ -174,75 +173,7 @@ export default function App() {
     }, []);
 
 
-    // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-    // PSEUDOCODE (REMOVE DEEP LINK HANDLER):
-    // 1. DELETE this entire useEffect block (handlePasswordResetLink, Linking.getInitialURL, and Linking.addEventListener)
-    //    because recovery tokens will now be entered manually as an OTP code on ResetPasswordScreen
-    // Handle password reset links opened through Expo Go.
-    useEffect(() => {
-        const handlePasswordResetLink = async (url) => {
-            console.log('Password reset link received:', {
-                hasUrl: !!url,
-                hasResetPath: url?.includes('reset-password'),
-                hasFragment: url?.includes('#')
-            });
-            if (!url || !url.includes('reset-password')) {
-                return;
-            }
 
-            try {
-                // Supabase returns authentication tokens in the URL.
-                const fragment = url.split('#')[1];
-
-                if (!fragment) {
-                    console.log('No recovery tokens found in the link.');
-                    return;
-                }
-
-                const params = new URLSearchParams(fragment);
-                const accessToken = params.get('access_token');
-                const refreshToken = params.get('refresh_token');
-                const type = params.get('type');
-
-                            
-                if (type !== 'recovery' || !accessToken || !refreshToken) {
-                    console.log('Recovery link check:', {
-                        type,
-                        hasAccessToken: !!accessToken,
-                        hasRefreshToken: !!refreshToken
-                    });
-                    console.log('Invalid password recovery link.');
-                    return;
-                }
-
-
-                const { error } = await supabase.auth.setSession({
-                    access_token: accessToken,
-                    refresh_token: refreshToken
-                });
-
-                if (error) {
-                    console.error('Password recovery error:', error.message);
-                    return;
-                }
-
-                setIsPasswordRecovery(true);
-            } catch (error) {
-                console.error('Error handling reset link:', error);
-            }
-        };
-
-        // Handle a link that opened the app from a closed state.
-        Linking.getInitialURL().then(handlePasswordResetLink);
-
-        // Handle a link while the app is already running.
-        const subscription = Linking.addEventListener(
-            'url',
-            ({ url }) => handlePasswordResetLink(url)
-        );
-
-        return () => subscription.remove();
-    }, []);
 
 // Check login status and listen for authentication changes.
 useEffect(() => {
@@ -339,9 +270,10 @@ useEffect(() => {
             {/* SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
             PSEUDOCODE (PASS RECOVERY SETTER TO NAVIGATOR):
             1. PASS setIsPasswordRecovery as a prop to AppNavigator below */}
-            <AppNavigator
+          <AppNavigator
                 isPasswordRecovery={isPasswordRecovery}
                 session={session}
+                setIsPasswordRecovery={setIsPasswordRecovery}
             />
         </ThemeProvider>
     );
