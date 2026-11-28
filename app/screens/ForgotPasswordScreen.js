@@ -3,11 +3,6 @@
 // Purpose: Allow users to request a password reset through Supabase.
 // Authors: Kaitlyn Bedgood, Lauren Lee
 
-
-// SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-// PSEUDOCODE (REMOVE DEEP LINK IMPORT):
-// 1. REMOVE the expo-linking import below since reset codes do not require a redirect URL
-import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import {
     View,
@@ -49,45 +44,46 @@ export default function ForgotPasswordScreen({ navigation }) {
     // 4. IF no error is returned, SHOW a confirmation Alert letting the user know a reset code has been sent
     // 5. WHEN the user presses 'OK' on the Alert, NAVIGATE to 'ResetPassword' and pass { email: trimmedEmail } as route params
     //    (instead of calling navigation.goBack())
-    const handleResetPassword = async () => {
-        if (!email.trim()) {
-            Alert.alert('Missing Information', 'Please enter your email address.');
+   const handleResetPassword = async () => {
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+        Alert.alert('Missing Information', 'Please enter your email address.');
+        return;
+    }
+
+    setLoading(true);
+
+    try {
+        const { error } = await supabase.auth.resetPasswordForEmail(
+            trimmedEmail
+        );
+
+        if (error) {
+            Alert.alert('Error', error.message);
             return;
         }
 
-        setLoading(true);
-
-        try {
-            console.log('Password reset redirect:', Linking.createURL('reset-password'));
-            const { error } = await supabase.auth.resetPasswordForEmail(
-                email.trim(),
+        Alert.alert(
+            'Check Your Email',
+            'If an account exists for this email, a password reset code has been sent.',
+            [
                 {
-                    redirectTo: Linking.createURL('reset-password')
+                    text: 'OK',
+                    onPress: () => navigation.navigate(
+                        'ResetPassword',
+                        { email: trimmedEmail }
+                    )
                 }
-            );
+            ]
+        );
 
-            if (error) {
-                Alert.alert('Error', error.message);
-                return;
-            }
-
-            Alert.alert(
-                'Check Your Email',
-                'If an account exists for this email, a password reset link has been sent.',
-                [
-                    {
-                        text: 'OK',
-                        onPress: () => navigation.goBack()
-                    }
-                ]
-            );
-
-        } catch (error) {
-            Alert.alert('Error', 'Something went wrong. Please try again.');
-        } finally {
-            setLoading(false);
-        }
-    };
+    } catch (error) {
+        Alert.alert('Error', 'Something went wrong. Please try again.');
+    } finally {
+        setLoading(false);
+    }
+};
 
     return (
         <ScrollView
@@ -113,7 +109,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             <Text style={styles.header}>Forgot Password</Text>
 
             <Text style={styles.description}>
-                Enter your email address to request a password reset link.
+                Enter your email address to request a password reset code.
             </Text>
 
             <Text style={styles.label}>Email</Text>
@@ -133,7 +129,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             ) : (
                 <View style={styles.buttonGroup}>
                     <CustomButton
-                        title="Send Reset Link"
+                        title="Send Reset Code"
                         onPress={handleResetPassword}
                     />
                     <View style={{ height: 10 }} />

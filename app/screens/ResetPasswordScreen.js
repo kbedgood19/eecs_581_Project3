@@ -33,7 +33,7 @@ import CustomButton from '../components/CustomButton';
 //    (Why: OTP codes are single-use. If verifyOtp succeeds but updateUser fails—such as reusing the old password—
 //    tracking isCodeVerified lets the user retry updateUser without failing on an already-consumed OTP)
 
-export default function ResetPasswordScreen() {
+export default function ResetPasswordScreen({ route, navigation, setIsPasswordRecovery }) {
 
     // SPRINT 3 (Lauren) - REQUIREMENT 12
     // PSEUDOCODE (CONNECT TO GLOBAL THEME):
@@ -43,6 +43,9 @@ export default function ResetPasswordScreen() {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [email, setEmail] = useState(route?.params?.email || '');
+    const [code, setCode] = useState('');
+    const [isCodeVerified, setIsCodeVerified] = useState(false);
 
 
 
@@ -64,58 +67,89 @@ export default function ResetPasswordScreen() {
     //    c. CALL supabase.auth.signOut() to clear the temporary recovery session, then CALL setIsPasswordRecovery(false)
     //    d. CLEAR code, password, confirmPassword, and RESET isCodeVerified to false
     //    e. SHOW the success Alert and, on 'OK', NAVIGATE back to the 'Login' screen (e.g., navigation.popToTop() or navigation.navigate('Login'))
-    const handleUpdatePassword = async () => {
-        if (!password || !confirmPassword) {
-            Alert.alert('Missing Information', 'Please fill in both fields.');
-            return;
-        }
+   const handleUpdatePassword = async () => {
+    if (!email.trim() || !code.trim() || !password || !confirmPassword) {
+        Alert.alert('Missing Information', 'Please fill in all fields.');
+        return;
+    }
 
-        if (password.length < 6) {
-            Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
-            return;
-        }
+    if (password.length < 6) {
+        Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
+        return;
+    }
 
-        if (password !== confirmPassword) {
-            Alert.alert('Password Mismatch', 'Passwords do not match.');
-            return;
-        }
+    if (password !== confirmPassword) {
+        Alert.alert('Password Mismatch', 'Passwords do not match.');
+        return;
+    }
 
-        setLoading(true);
+    setLoading(true);
 
-        try {
-            const { error } = await supabase.auth.updateUser({
-                password: password
+    try {
+        // Verify the reset code if it has not already been verified.
+        if (!isCodeVerified) {
+            setIsPasswordRecovery(true);
+
+            const { error: verifyError } = await supabase.auth.verifyOtp({
+                email: email.trim(),
+                token: code.trim(),
+                type: 'recovery'
             });
 
-            if (error) {
-                Alert.alert('Error', error.message);
+            if (verifyError) {
+                setIsPasswordRecovery(false);
+                Alert.alert('Error', verifyError.message);
                 return;
             }
 
-            const { error: signOutError } = await supabase.auth.signOut();
-
-            if (signOutError) {
-                Alert.alert(
-                    'Password Updated',
-                    'Your password was changed, but signing out failed. Please try logging out manually.'
-                );
-                return;
-            }
-
-            Alert.alert(
-                'Success',
-                'Your password has been updated! Please log in with your new password.'
-            );
-
-            setPassword('');
-            setConfirmPassword('');
-
-        } catch (error) {
-            Alert.alert('Error', 'Something went wrong. Please try again.');
-        } finally {
-            setLoading(false);
+            setIsCodeVerified(true);
         }
-    };
+
+        // Update the user's password.
+        const { error } = await supabase.auth.updateUser({
+            password: password
+        });
+
+        if (error) {
+            Alert.alert('Error', error.message);
+            return;
+        }
+
+        // Sign out of the temporary recovery session.
+        const { error: signOutError } = await supabase.auth.signOut();
+
+        if (signOutError) {
+            Alert.alert(
+                'Password Updated',
+                'Your password was changed, but signing out failed. Please use Back to Login to try again.'
+            );
+            return;
+        }
+
+        setIsPasswordRecovery(false);
+        setIsCodeVerified(false);
+
+        setCode('');
+        setPassword('');
+        setConfirmPassword('');
+
+        Alert.alert(
+            'Success',
+            'Your password has been updated! Please log in with your new password.',
+            [
+                {
+                    text: 'OK',
+                    onPress: () => navigation.popToTop()
+                }
+            ]
+        );
+
+    } catch (error) {
+        Alert.alert('Error', 'Something went wrong. Please try again.');
+    } finally {
+        setLoading(false);
+    }
+};
 
     // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
     // PSEUDOCODE (SAFE BACK TO LOGIN HANDLER):
@@ -124,6 +158,30 @@ export default function ResetPasswordScreen() {
     //    cannot drop the user into HomeScreen without finishing the reset
     // 3. CALL setIsPasswordRecovery(false) and SET isCodeVerified to false
     // 4. NAVIGATE back to the 'Login' screen
+    const handleBackToLogin = async () => {
+    setLoading(true);
+
+    try {
+        if (isCodeVerified) {
+            const { error } = await supabase.auth.signOut();
+
+            if (error) {
+                Alert.alert('Error', error.message);
+                return;
+            }
+        }
+
+        setIsPasswordRecovery(false);
+        setIsCodeVerified(false);
+
+        navigation.popToTop();
+
+    } catch (error) {
+        Alert.alert('Error', 'Something went wrong. Please try again.');
+    } finally {
+        setLoading(false);
+    }
+};
     return (
         <ScrollView
             style={styles.container}
@@ -153,8 +211,31 @@ export default function ResetPasswordScreen() {
             <Text style={styles.header}>Reset Password</Text>
 
             <Text style={styles.description}>
-                Enter your new password below.
+                Enter the reset code from your email and your new password.
             </Text>
+            <Text style={styles.label}>Email</Text>
+            <TextInput
+                style={styles.input}
+                placeholder="Enter your email"
+                placeholderTextColor={lightTheme.colors.secondaryText}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
+                editable={!isCodeVerified}
+            />
+
+            <Text style={styles.label}>Reset Code</Text>
+            <TextInput
+                style={styles.input}
+                placeholder="Enter reset code"
+                placeholderTextColor={lightTheme.colors.secondaryText}
+                keyboardType="number-pad"
+                autoCapitalize="none"
+                value={code}
+                onChangeText={setCode}
+                editable={!isCodeVerified}
+            />
 
             <Text style={styles.label}>New Password</Text>
             <TextInput
@@ -185,6 +266,11 @@ export default function ResetPasswordScreen() {
                     <CustomButton
                         title="Update Password"
                         onPress={handleUpdatePassword}
+                    />
+                    <View style={{ height: 10 }} />
+                    <CustomButton
+                        title="Back to Login"
+                        onPress={handleBackToLogin}
                     />
                 </View>
             )}
