@@ -9,8 +9,7 @@ import { useEffect, useState } from 'react';
 
 
 import { View, Text, ActivityIndicator, Button, Alert } from 'react-native';
-import { createTables } from './database/schema';
-import { getDatabase } from './database/database';
+
 
 import { supabase } from './database/supabase';
 
@@ -20,14 +19,6 @@ import {
     addMediaItem as addSupabaseMediaItem
 } from './database/supabaseController';
 
-
-//import database functions for counting records and inserting and retrieving the sample item
-import {
-    countMediaRecords,
-    countFeedbackRecords,
-    insertSampleItem,
-    retrieveSampleItem
-} from './database/controller';
 
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -55,19 +46,7 @@ const Stack = createNativeStackNavigator();
 function AppNavigator({ isPasswordRecovery, session, setIsPasswordRecovery }) {
     
     // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-    // PSEUDOCODE (UPDATE NAVIGATOR PROPS & STACK LOGIC FOR OTP RECOVERY):
-    // 1. ACCEPT setIsPasswordRecovery as an additional prop in AppNavigator
-    // 2. SIMPLIFY the 3-way ternary inside Stack.Navigator into a 2-way check:
-    //    - IF session is truthy AND isPasswordRecovery is false:
-    //        RENDER the authenticated stack (Home, Collection, AddMedia, EditMedia, Account, Favorites)
-    //    - ELSE (user is logged out OR actively completing password recovery):
-    //        RENDER the auth stack containing Login, SignUp, ForgotPassword, AND ResetPassword
-    // 3. FOR the ResetPassword Stack.Screen, USE a render callback instead of component={...} so you can pass
-    //    the navigation/route props AND setIsPasswordRecovery down to ResetPasswordScreen without React Navigation warnings
-    //    (Why: keeping ResetPassword in the auth stack while blocking the authenticated stack when isPasswordRecovery is true
-    //    prevents verifyOtp's temporary session from kicking the user straight to Home before updateUser finishes)
-    
-    
+     
     const { theme } = useTheme();
 
     return (
@@ -94,7 +73,13 @@ function AppNavigator({ isPasswordRecovery, session, setIsPasswordRecovery }) {
                         <Stack.Screen name="Login" component={LoginScreen} />
                         <Stack.Screen name="SignUp" component={SignUpScreen} />
                         <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-                        <Stack.Screen name="ResetPassword">
+                        <Stack.Screen
+                            name="ResetPassword"
+                            options={{
+                                headerBackVisible: false,
+                                gestureEnabled: false
+                            }}
+                        >
                             {(props) => (
                                 <ResetPasswordScreen
                                     {...props}
@@ -111,70 +96,11 @@ function AppNavigator({ isPasswordRecovery, session, setIsPasswordRecovery }) {
 
 
 export default function App() {
-    const [databaseReady, setDatabaseReady] = useState(false);
-    const [databaseError, setDatabaseError] = useState(null);
     const [session, setSession] = useState(null);
     const [authReady, setAuthReady] = useState(false);
     const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
-    // Initialize SQLite when the application starts.
-    useEffect(() => {
-        async function initializeDatabase() {
-            try {
-                await createTables();
-                console.log('SQLite database initialized successfully!');
-
-                // //temporary test for inserting and retrieving the sample item
-                // const sampleId = await insertSampleItem(); //insert the sample item
-                // const sampleItem = await retrieveSampleItem(sampleId); //retrieve the saved item
-                // console.log('saved sample:', sampleItem); //display its values for verification
-
-                // TEMPORARY TEST: Count records in both tables.
-                const mediaCount = await countMediaRecords();
-                const feedbackCount = await countFeedbackRecords();
-
-                console.log('MediaItem count:', mediaCount);
-                console.log('UserFeedback count:', feedbackCount);
-                // Display all saved media items from SQLite.
-                const db = await getDatabase();
-
-                const savedMedia = await db.getAllAsync(
-                    'SELECT * FROM MediaItem;'
-                );
-
-                console.log('Saved media items:', savedMedia);
-                // TEMPORARY TEST: Check Supabase connection
-                const { data, error } = await supabase.auth.getSession();
-
-                if (error) {
-                    console.error('Supabase connection test error:', error.message);
-                } else {
-                    console.log('Supabase client initialized!');
-                    console.log('Current session:', data.session ? 'Logged in' : 'Not logged in');
-
-                    if (data.session?.user) {
-                        try {
-                            const media = await getSupabaseMediaCatalog(data.session.user.id);
-                            console.log('Supabase media items:', media);
-                        } catch (error) {
-                            console.error('Supabase media test failed:', error.message);
-                        }
-                    }
-
-                }
-                setDatabaseReady(true);
-            } catch (error) {
-                console.error('Database initialization failed:', error);
-                setDatabaseError(error.message);
-            }
-        }
-
-        initializeDatabase();
-    }, []);
-
-
-
-
+  
 // Check login status and listen for authentication changes.
 useEffect(() => {
     let active = true;
@@ -234,22 +160,8 @@ useEffect(() => {
 // };
 
 
-    // Display an error if the database fails to initialize.
-    if (databaseError) {
-        return (
-            <View style={{
-                flex: 1,
-                justifyContent: 'center',
-                alignItems: 'center',
-                padding: 20
-            }}>
-                <Text>Database initialization failed: {databaseError}</Text>
-            </View>
-        );
-    }
-
-    // Wait until the database and authentication is ready.
-    if (!databaseReady || !authReady) {
+    // Wait until authentication is ready.
+    if (!authReady) {
         return (
             <View style={{
                 flex: 1,
