@@ -454,5 +454,6 @@ export async function getFavoriteMedia(
     // 3. Return the filtered array
 
     // TODO: replace placeholder below using the pseudocode above
-    return [];
+    const items = await getMediaCatalog(userId, searchQuery, filterType, sortBy, formatFilter);
+    return items.filter(item => item.rating === 5); // keep only five-star items
 }

@@ -103,7 +103,7 @@ export default function HomeScreen({
   // PSEUDOCODE (FAVORITES COUNT):
   // Filter catalogItems for items where item.rating !== null && item.rating >= 5
   // Store the length in displayFavoritesCount
-  const displayFavoritesCount = 0; // TODO: replace with filtered count
+  const displayFavoritesCount = catalogItems.filter(item => item.rating === 5).length;
 
   // Sign the current user out of Supabase.
   const handleLogout = async () => {
@@ -306,14 +306,14 @@ export default function HomeScreen({
         {/* Navigate to the user's favorite media. */}
         <ActionCard
           title="Favorites"
-          description={`${favoriteItems.length} favorite items`}
+          description={`${displayFavoritesCount} favorite items`}
           icon={
             <Heart
               size={25}
               color="#D66B82"
             />
           }
-          onPress={onNavigateFavorites}
+          onPress={() => navigation.navigate('Favorites')}
         />
 
         {/* ================= RECENTLY ADDED ================= */}
