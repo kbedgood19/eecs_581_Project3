@@ -100,10 +100,15 @@ export default function FavoritesScreen({ navigation }) {
             async function loadFavorites() {
                 setIsLoading(true);
                 try {
-                    // TODO: implement steps 2-4 above
-                    if (isActive) {
-                        setFavoriteItems([]);
+                    const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+                    if (userError || !user) {
+                        if (isActive) setFavoriteItems([]);
+                        return;
                     }
+
+                    const data = await getFavoriteMedia(user.id, searchQuery, activeFilter, sortBy, formatFilter);
+                    if (isActive) setFavoriteItems(data); // update only if this request is still active
                 } catch (error) {
                     console.error('Failed to fetch favorites:', error);
                 } finally {
@@ -156,8 +161,47 @@ export default function FavoritesScreen({ navigation }) {
     // 6. Call await Share.share({ message }) inside try/catch
     // =========================================================================
     const handleShareFavorites = async () => {
-        // TODO: implement steps 1-6 above
-        Alert.alert('Coming Soon', 'Share Favorites has not been implemented yet.');
+        try {
+            const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+            if (userError || !user) {
+                Alert.alert('Sign In Required', 'Sign in before sharing your favorites.');
+                return;
+            }
+
+            const allFavorites = await getFavoriteMedia(user.id); // share the full list, even when filters are active
+
+            if (allFavorites.length === 0) {
+                Alert.alert('No Favorites Yet', 'Rate an item 5 stars before sharing.');
+                return;
+            }
+
+            const payload = {
+                sharedBy: user.email || 'A Media Catalog User',
+                items: allFavorites.map(item => ({
+                    id: item.id,
+                    title: item.title,
+                    type_name: item.type_name,
+                    format_name: item.format_name,
+                    genre: item.genre,
+                    releaseYear: item.releaseYear,
+                    rating: item.rating,
+                    photo_uri: /^https?:\/\//i.test(item.photo_uri ?? '') ? item.photo_uri : null
+                }))
+            };
+
+            const message = [
+                'Check out my Media Catalog Favorites!',
+                SHARE_START_MARKER,
+                JSON.stringify(payload),
+                SHARE_END_MARKER
+            ].join('\n');
+
+            await Share.share({ message }); // open the phone's share menu
+        } catch (error) {
+            console.error('Failed to share favorites:', error);
+            Alert.alert('Share Failed', 'Could not share your favorites. Please try again.');
+        }
     };
 
     // =========================================================================
@@ -182,8 +226,65 @@ export default function FavoritesScreen({ navigation }) {
     // 8. In catch: show Alert("Invalid Shared List", "Please paste the full shared favorites message.")
     // =========================================================================
     const handleOpenSharedList = () => {
-        // TODO: implement steps 1-8 above
-        Alert.alert('Coming Soon', 'Open Shared List has not been implemented yet.');
+        const text = sharedTextInput.trim();
+
+        if (!text) {
+            Alert.alert('No Shared List', 'Paste a shared favorites message first.');
+            return;
+        }
+
+        try {
+            let jsonString = text; // allow raw json as well as the full share message
+            const start = text.indexOf(`${SHARE_START_MARKER}\n`);
+            const end = text.lastIndexOf(`\n${SHARE_END_MARKER}`);
+
+            if (start !== -1 && end > start) {
+                jsonString = text.slice(start + SHARE_START_MARKER.length + 1, end).trim();
+            }
+
+            const parsed = JSON.parse(jsonString);
+
+            if (!parsed || !Array.isArray(parsed.items)) {
+                throw new Error('missing items');
+            }
+
+            const validItems = parsed.items
+                .filter(item => item && item.rating === 5 &&
+                    typeof item.title === 'string' && item.title.trim())
+                .map((item, index) => ({
+                    id: `shared-${index}`, // give each read-only card its own list key
+                    title: item.title.trim(),
+                    type_name: typeof item.type_name === 'string' ? item.type_name : '',
+                    format_name: typeof item.format_name === 'string' ? item.format_name : '',
+                    genre: typeof item.genre === 'string' ? item.genre : '',
+                    releaseYear: Number.isInteger(item.releaseYear) ? item.releaseYear : null,
+                    rating: 5,
+                    photo_uri: typeof item.photo_uri === 'string' && /^https?:\/\//i.test(item.photo_uri)
+                        ? item.photo_uri
+                        : null,
+                    sourceId: Number.isFinite(item.id) ? item.id : 0
+                }));
+
+            if (validItems.length === 0) {
+                throw new Error('no valid five-star items');
+            }
+
+            setSharedList({
+                sharedBy: typeof parsed.sharedBy === 'string' && parsed.sharedBy.trim()
+                    ? parsed.sharedBy.trim()
+                    : 'Another User',
+                items: validItems
+            });
+
+            setSearchQuery('');
+            setActiveFilter('All');
+            setFormatFilter('All');
+            setSortBy('title_asc');
+            setSharedTextInput('');
+            setIsImportModalVisible(false);
+        } catch {
+            Alert.alert('Invalid Shared List', 'Please paste the full shared favorites message.');
+        }
     };
 
     // return from read-only shared view back to the user's own favorites
@@ -213,8 +314,39 @@ export default function FavoritesScreen({ navigation }) {
         if (!isViewingShared) {
             return favoriteItems;
         }
-        // TODO: implement steps 2-4 above so search/filters/sorting also work on shared lists
-        return sharedList.items || [];
+
+        let results = [...sharedList.items]; // sort a copy so the imported list stays unchanged
+        const query = searchQuery.trim().toLowerCase();
+
+        if (query) {
+            results = results.filter(item => item.title.toLowerCase().includes(query));
+        }
+
+        if (activeFilter !== 'All') {
+            const typeNames = {
+                Movies: 'Movie',
+                Books: 'Book',
+                'Video Games': 'VideoGame'
+            };
+            const typeName = typeNames[activeFilter] ?? activeFilter;
+            results = results.filter(item => item.type_name === typeName);
+        }
+
+        if (formatFilter !== 'All') {
+            results = results.filter(item =>
+                item.format_name.toLowerCase() === formatFilter.toLowerCase()
+            );
+        }
+
+        if (sortBy === 'title_asc') {
+            results.sort((a, b) => a.title.localeCompare(b.title));
+        } else if (sortBy === 'date_added') {
+            results.sort((a, b) => b.sourceId - a.sourceId);
+        } else if (sortBy === 'rating_desc') {
+            results.sort((a, b) => b.rating - a.rating);
+        }
+
+        return results;
     };
 
     const displayedItems = getDisplayedItems();
