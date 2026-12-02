@@ -52,6 +52,24 @@ const STAR_COLOR = '#F5B400'; //gold color for the stars
 //    - MAX_REVIEW_LENGTH (e.g., 500)
 // 2. DEFINE the same text normalization helper (trim + collapse repeated internal spaces)
 //    - Note: Keep numbers and punctuation allowed in titles and creator names
+const MIN_RELEASE_YEAR = 1000;
+const MAX_RELEASE_YEAR = new Date().getFullYear() + 1;
+const MAX_TITLE_LENGTH = 150;
+const MAX_CREATOR_LENGTH = 100;
+const MAX_REVIEW_LENGTH = 500;
+
+// Removes extra spaces at the beginning, end, and between words
+const normalizeText = (value) => {
+    return value.trim().replace(/\s+/g, ' ');
+};
+
+// Converts a title to title case
+const toTitleCase = (value) => {
+  return value.trim().replace(/(^|[\s-])([a-z])/gi, (match, separator, letter) => {
+    return separator + letter.toUpperCase();
+  });
+};
+
 
 export default function EditMediaScreen({ route, navigation }) {
     // SPRINT 3 (Lauren) - REQUIREMENT 12
@@ -88,6 +106,9 @@ export default function EditMediaScreen({ route, navigation }) {
     // SPRINT 3 (Ximena) - VERIFY INPUT
     // PSEUDOCODE (DOUBLE-SUBMIT GUARD STATE):
     // 1. ADD an isSaving boolean state (default false) to prevent rapid taps on "Save Changes" from firing duplicate updates
+    
+    // Prevents multiple update submissions
+    const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
         async function loadMediaDetails() {
@@ -192,29 +213,87 @@ export default function EditMediaScreen({ route, navigation }) {
     // 9. MANAGE isSaving:
     //    - Set isSaving(true) before the async try block
     //    - Reset isSaving(false) on errors, on duplicate Alert "Cancel", and after saveChanges finishes
-
     const handleSave = async () => {
-        if (!title.trim() || !genre || !releaseYear.trim()) {
-            Alert.alert("Missing Information", "Title, Genre, and Release Year cannot be blank.");
+        if (isSaving) return;
+
+        const cleanTitle = toTitleCase(title);
+        const cleanYear = releaseYear.trim();
+        const cleanReview = review.trim();
+
+        const cleanDirector = normalizeText(director);
+        const cleanAuthor = normalizeText(author);
+        const cleanArtist = normalizeText(artist);
+        const cleanDeveloper = normalizeText(developer);
+
+        // Check required fields.
+        if (!cleanTitle || !genre || !format || !cleanYear) {
+            Alert.alert(
+                'Missing Information',
+                'Title, Genre, Format, and Release Year are required.'
+            );
             return;
         }
 
-        const yearInt = parseInt(releaseYear, 10);
-        if (isNaN(yearInt)) {
-            Alert.alert("Invalid Input", "Release Year must be a valid number.");
+        // Make sure genre and format are valid for this media type.
+        if (!GENRE_MAP[mediaType]?.includes(genre) ||
+            !FORMAT_MAP[mediaType]?.includes(format)) {
+            Alert.alert('Invalid Input', 'Please select valid genre and format options.');
             return;
         }
 
-        // Bundle the subtype data
+        // Accept exactly four digits.
+        if (!/^\d{4}$/.test(cleanYear)) {
+            Alert.alert('Invalid Year', 'Enter a valid four-digit release year.');
+            return;
+        }
+
+        const yearInt = Number(cleanYear);
+
+        if (yearInt < MIN_RELEASE_YEAR || yearInt > MAX_RELEASE_YEAR) {
+            Alert.alert(
+                'Invalid Year',
+                `Enter a year between ${MIN_RELEASE_YEAR} and ${MAX_RELEASE_YEAR}.`
+            );
+            return;
+        }
+
+        if (cleanTitle.length > MAX_TITLE_LENGTH) {
+            Alert.alert('Title Too Long', `Titles cannot exceed ${MAX_TITLE_LENGTH} characters.`);
+            return;
+        }
+
+        const activeCreator = {
+            Movie: cleanDirector,
+            Book: cleanAuthor,
+            Music: cleanArtist,
+            VideoGame: cleanDeveloper
+        }[mediaType] || '';
+
+        if (activeCreator.length > MAX_CREATOR_LENGTH) {
+            Alert.alert('Name Too Long', `Creator names cannot exceed ${MAX_CREATOR_LENGTH} characters.`);
+            return;
+        }
+
+        if (cleanReview.length > MAX_REVIEW_LENGTH) {
+            Alert.alert('Review Too Long', `Reviews cannot exceed ${MAX_REVIEW_LENGTH} characters.`);
+            return;
+        }
+
+        if (rating !== null &&
+            (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+            Alert.alert('Invalid Rating', 'Rating must be between 1 and 5 stars.');
+            return;
+        }
+
         const subtypeData = {
-            director: director.trim(),
-            author: author.trim(),
-            artist: artist.trim(),
-            developer: developer.trim(),
+            director: mediaType === 'Movie' ? cleanDirector : '',
+            author: mediaType === 'Book' ? cleanAuthor : '',
+            artist: mediaType === 'Music' ? cleanArtist : '',
+            developer: mediaType === 'VideoGame' ? cleanDeveloper : '',
             format: format
         };
-
         
+        setIsSaving(true);
 
         try {
 
@@ -223,6 +302,7 @@ export default function EditMediaScreen({ route, navigation }) {
             const { data: { user }, error: userError } = await supabase.auth.getUser();
             
             if (userError || !user) {
+                setIsSaving(false);
                 Alert.alert('Authentication Error', 'You must be logged in to save media.');
                 return;
             }
@@ -248,7 +328,7 @@ export default function EditMediaScreen({ route, navigation }) {
             // Checks whether another item with this title already exists
             const duplicate = await checkDuplicateMedia(
                 user.id,
-                title.trim(),
+                cleanTitle,
                 mediaType
             );
 
@@ -257,14 +337,14 @@ export default function EditMediaScreen({ route, navigation }) {
                 try {
                     await updateMediaItem(
                         mediaId,
-                        title.trim(),
+                        cleanTitle,
                         genre,
                         yearInt,
                         mediaType,
                         subtypeData,
                         photoUri,
                         rating, //star rating or null
-                        review.trim() //written review
+                        cleanReview //written review
                     );
                     Alert.alert("Success", "Media item updated successfully.", [
                         {
@@ -275,6 +355,8 @@ export default function EditMediaScreen({ route, navigation }) {
                 } catch (error) {
                     console.error("Failed to update item:", error);
                     Alert.alert("Error", "Could not save changes to the database.");
+                } finally {
+                    setIsSaving(false);
                 }
             };
 
@@ -286,7 +368,8 @@ export default function EditMediaScreen({ route, navigation }) {
                     [
                         {
                             text: "Cancel",
-                            style: "cancel"
+                            style: "cancel",
+                            onPress: () => setIsSaving(false)
                         },
                         {
                             text: "Update Anyway",
@@ -299,6 +382,7 @@ export default function EditMediaScreen({ route, navigation }) {
                 await saveChanges();
             }
         } catch (error) {
+            setIsSaving(false);
             console.error("Error checking for duplicates:", error);
             Alert.alert("Error", "Could not check for duplicate media.");
         }
@@ -307,7 +391,7 @@ export default function EditMediaScreen({ route, navigation }) {
     const confirmDelete = () => {
         Alert.alert(
             "Delete Media",
-            "Are you sure want to permanently delete this item?",
+            "Are you sure you want to permanently delete this item?",
             [
                 { text: "Cancel", style: "cancel" },
                 {
@@ -363,7 +447,7 @@ export default function EditMediaScreen({ route, navigation }) {
     }
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         
             {/* SPRINT 3 (Lauren) - REQUIREMENT 12
                 PSEUDOCODE (INLINE THEME REFERENCES):
@@ -418,6 +502,7 @@ export default function EditMediaScreen({ route, navigation }) {
                 placeholderTextColor={lightTheme.colors.secondaryText}
                 value={title}
                 onChangeText={setTitle}
+                maxLength={MAX_TITLE_LENGTH}
             />
 
             <Text style={styles.label}>Genre</Text>
@@ -474,7 +559,8 @@ export default function EditMediaScreen({ route, navigation }) {
                 placeholder="Release Year"
                 placeholderTextColor={lightTheme.colors.secondaryText}
                 value={releaseYear}
-                onChangeText={setReleaseYear}
+                onChangeText={(value) => setReleaseYear(value.replace(/[^0-9]/g, ''))}
+                maxLength={4}
                 keyboardType="numeric"
             />
 
@@ -488,6 +574,7 @@ export default function EditMediaScreen({ route, navigation }) {
                         placeholderTextColor={lightTheme.colors.secondaryText}
                         value={director}
                         onChangeText={setDirector}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -501,6 +588,7 @@ export default function EditMediaScreen({ route, navigation }) {
                         placeholderTextColor={lightTheme.colors.secondaryText}
                         value={author}
                         onChangeText={setAuthor}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -514,6 +602,7 @@ export default function EditMediaScreen({ route, navigation }) {
                         placeholderTextColor={lightTheme.colors.secondaryText}
                         value={artist}
                         onChangeText={setArtist}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -527,6 +616,7 @@ export default function EditMediaScreen({ route, navigation }) {
                         placeholderTextColor={lightTheme.colors.secondaryText}
                         value={developer}
                         onChangeText={setDeveloper}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -561,12 +651,13 @@ export default function EditMediaScreen({ route, navigation }) {
                 onChangeText={setReview}
                 multiline
                 textAlignVertical="top"
+                maxLength={MAX_REVIEW_LENGTH}
             />
 
 
             <View style={styles.buttonContainer}>
                 <CustomButton
-                    title="Save Changes"
+                    title={isSaving ? "Saving..." : "Save Changes"}
                     onPress={handleSave}
                 />
                 <View style={{ height: 10 }} /> 
