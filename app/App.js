@@ -15,6 +15,7 @@ import { getDatabase } from './database/database';
 import { supabase } from './database/supabase';
 
 
+
 import {
     getMediaCatalog as getSupabaseMediaCatalog,
     addMediaItem as addSupabaseMediaItem
@@ -32,6 +33,7 @@ import {
 
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { ThemeProvider } from './styles/theme'; // Import ThemeProvider to wrap the app and provide theme context
 
 // Import Screen Components
 import HomeScreen from './screens/HomeScreen';
@@ -42,6 +44,9 @@ import LoginScreen from './screens/LoginScreen';
 import SignUpScreen from './screens/SignUpScreen';
 import ForgotPasswordScreen from './screens/ForgotPasswordScreen';
 import ResetPasswordScreen from './screens/ResetPasswordScreen';
+
+// import theme provider wrapper to provide theme context to the entire app
+import { ThemeProvider } from './styles/theme';
 
 const Stack = createNativeStackNavigator();
 
@@ -264,9 +269,9 @@ useEffect(() => {
     return (
 
 
-
-<NavigationContainer>
-    <Stack.Navigator>
+<ThemeProvider>
+    <NavigationContainer>
+        <Stack.Navigator>
 
             {isPasswordRecovery ? (
                 <Stack.Screen
@@ -290,7 +295,9 @@ useEffect(() => {
 
                 </>
             )}
+        
         </Stack.Navigator>
     </NavigationContainer>
-    );
+</ThemeProvider>
+);
 }

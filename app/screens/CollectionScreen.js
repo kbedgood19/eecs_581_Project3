@@ -20,7 +20,7 @@ import {
 
 
 import { Search } from 'lucide-react-native';
-import { getTheme } from '../styles/theme';
+import { useTheme } from '../styles/theme';
 
 // Marie: SUPABASE INTEGRATION
 import { getMediaCatalog } from '../database/supabaseController';
@@ -28,7 +28,7 @@ import { supabase } from '../database/supabase';
 
 export default function CollectionScreen({ navigation, route }) {
     const isDarkMode = false;
-    const theme = getTheme(isDarkMode);
+    const { theme } = useTheme();
     const styles = createStyles(theme);
 
     const initialQuery = route.params?.initialQuery || '';

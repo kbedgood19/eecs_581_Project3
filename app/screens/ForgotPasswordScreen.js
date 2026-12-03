@@ -15,10 +15,12 @@ import {
 } from 'react-native';
 
 import { supabase } from '../database/supabase';
-import { lightTheme } from '../styles/theme';
+import { useAppTheme } from '../styles/theme';
 import CustomButton from '../components/CustomButton';
 
 export default function ForgotPasswordScreen({ navigation }) {
+    const { theme } = useAppTheme();
+    const styles = createStyles(theme);
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -78,7 +80,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Enter your email"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -87,7 +89,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             />
 
             {loading ? (
-                <ActivityIndicator size="large" />
+                <ActivityIndicator size="large" color={theme.colors.primary}/>
             ) : (
                 <View style={styles.buttonGroup}>
                     <CustomButton
@@ -105,45 +107,45 @@ export default function ForgotPasswordScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: lightTheme.colors.background
+        backgroundColor: theme.colors.background
     },
     scrollContent: {
-        padding: lightTheme.spacing.lg,
+        padding: theme.spacing.lg,
         paddingBottom: 40
     },
     header: {
-        fontSize: lightTheme.typography.title,
+        fontSize: theme.typography.title,
         fontWeight: 'bold',
-        marginBottom: lightTheme.spacing.md,
-        color: lightTheme.colors.text,
+        marginBottom: theme.spacing.md,
+        color: theme.colors.text,
         textAlign: 'center',
         marginTop: 20
     },
     description: {
         fontSize: 14,
-        color: lightTheme.colors.secondaryText,
+        color: theme.colors.secondaryText,
         textAlign: 'center',
-        marginBottom: lightTheme.spacing.lg
+        marginBottom: theme.spacing.lg
     },
     label: {
         fontSize: 14,
         fontWeight: '600',
-        color: lightTheme.colors.text,
+        color: theme.colors.text,
         marginBottom: 6,
         marginLeft: 4
     },
     input: {
         width: '100%',
-        padding: lightTheme.spacing.md,
+        padding: theme.spacing.md,
         borderWidth: 1,
-        borderColor: lightTheme.colors.border,
-        borderRadius: lightTheme.radius.md,
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
-        backgroundColor: lightTheme.colors.surface
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
+        backgroundColor: theme.colors.surface
     },
     buttonGroup: {
         marginTop: 10

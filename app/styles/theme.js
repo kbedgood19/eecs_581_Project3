@@ -3,6 +3,9 @@
 // Author: Lauren Lee
 // External Sources: Gemini (Code Template)
 
+import React, { createContext, useContext, useState, useEffect } from 'react'; 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 export const lightTheme = {
   colors: {
     background: "#F7F8FC",
@@ -149,3 +152,70 @@ export const getTheme = (themeName = "light") => {
       return lightTheme;
   }
 };
+
+export const ThemeContext = createContext();
+
+export const ThemeProvider = ({ children }) => {
+    const [selectedTheme, setSelectedTheme] = useState('light');
+    const [isThemeLoaded, setIsThemeLoaded] = useState(false);
+
+    // Load saved theme when app starts
+    useEffect(() => {
+        const loadTheme = async () => {
+            try {
+                const savedTheme = await AsyncStorage.getItem('selectedTheme');
+
+                if (savedTheme) {
+                    setSelectedTheme(savedTheme);
+                }
+            } catch (error) {
+                console.log('Error loading theme:', error);
+            } finally {
+                setIsThemeLoaded(true);
+            }
+        };
+
+        loadTheme();
+    }, []);
+
+    // Change theme and save selection
+    const changeTheme = async (themeName) => {
+        const validThemes = [
+          'light',
+          'dark',
+          'garden',
+          'tropical',
+          'industrial'
+        ];
+
+        if (!validThemes.includes(themeName)) return;
+        
+        setSelectedTheme(themeName);
+
+        try {
+            await AsyncStorage.setItem('selectedTheme', themeName);
+        } catch (error) {
+            console.log('Error saving theme:', error);
+        }
+    };
+
+    const theme = getTheme(selectedTheme);
+
+    if (!isThemeLoaded) {
+        return null;
+    }
+
+    return (
+        <ThemeContext.Provider
+            value={{
+                theme,
+                selectedTheme,
+                changeTheme
+            }}
+        >
+            {children}
+        </ThemeContext.Provider>
+    );
+};
+
+export const useAppTheme = () => useContext(ThemeContext);

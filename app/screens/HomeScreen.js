@@ -28,8 +28,8 @@ import {
   Search,
 } from "lucide-react-native";
 
-// Import the shared theme configuration (light and dark mode).
-import { getTheme } from "../styles/theme";
+// Import the shared theme configuration.
+import { useAppTheme } from "../styles/theme";
 import { supabase } from "../database/supabase";
 
 // SUPABASE INTEGRATION
@@ -42,10 +42,6 @@ export default function HomeScreen({
   recentItems = [],
   favoriteItems = [],
 
-  // Dark mode state and callback.
-  isDarkMode = false,
-  onToggleTheme = () => {},
-
   // Navigation callbacks for moving to other screens.
   onNavigateCollection = () => {},
   onNavigateAdd = () => {},
@@ -55,8 +51,8 @@ export default function HomeScreen({
   // Callback used to send the search query to the Collection Screen.
   onSearch = () => {},
 }) {
-  // Select the appropriate theme based on the current dark mode setting.
-  const theme = getTheme(isDarkMode);
+  // Get the shared theme selected by the user.
+const { theme, selectedTheme, changeTheme } = useAppTheme();
 
   // Generate styles using the selected theme colors.
   const styles = createStyles(theme);
@@ -154,9 +150,13 @@ export default function HomeScreen({
   return (
     <View style={styles.container}>
 
-      {/* Adjust the status bar text color for light and dark mode. */}
+      {/* Adjust the status bar text color depending on the selected theme. */}
       <StatusBar
-        barStyle={isDarkMode ? "light-content" : "dark-content"}
+        barStyle={
+            selectedTheme === "dark" || selectedTheme === "industrial"
+                ? "light-content"
+                : "dark-content"
+        }
         backgroundColor={theme.colors.statusBar}
       />
 
@@ -182,12 +182,14 @@ export default function HomeScreen({
           {/* Allows the user to switch between light and dark mode. */}
           <View style={styles.themeToggle}>
             <Text style={styles.themeIcon}>
-              {isDarkMode ? "☾" : "☀"}
+              {selectedTheme === "dark" || selectedTheme === "industrial" ? "☾" : "☀"}
             </Text>
 
             <Switch
-              value={isDarkMode}
-              onValueChange={onToggleTheme}
+              value={selectedTheme === "dark" || selectedTheme === "industrial"}
+              onValueChange={(value) =>
+                  changeTheme(value ? "dark" : "light")
+              }
               trackColor={{
                 false: "#C9CED8",
                 true: theme.colors.primary,

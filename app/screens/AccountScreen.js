@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 
 import {
-    getTheme,
+    useAppTheme,
     lightTheme,
     darkTheme,
     gardenTheme,
@@ -71,9 +71,8 @@ const THEME_OPTIONS = [
 
 export default function AccountScreen({ navigation }) {
     // State for the currently selected theme name
-    const [currentThemeName, setCurrentThemeName] = useState('light');
+    const [theme, selectedTheme, changeTheme] = useAppTheme();
 
-    const theme = getTheme(currentThemeName);
     const styles = createStyles(theme);
 
     // Mock user data (until Supabase auth is hooked up on this screen)
@@ -82,13 +81,6 @@ export default function AccountScreen({ navigation }) {
     const handleSignOut = async () => {
         // TODO (Team): Replace with `const { error } = await supabase.auth.signOut();`
         Alert.alert("Sign Out", "You have been signed out.");
-    };
-
-    const changeTheme = (themeName) => {
-        setCurrentThemeName(themeName);
-
-        // Note: To persist theme changes across the whole app,
-        // move this state to a React Context or AsyncStorage in Sprint 3.
     };
 
     return (
@@ -126,7 +118,7 @@ export default function AccountScreen({ navigation }) {
                 <Text style={styles.subText}>Choose your aesthetic:</Text>
 
                 {THEME_OPTIONS.map((option) => {
-                    const isSelected = currentThemeName === option.id;
+                    const isSelected = selectedTheme === option.id;
 
                     return (
                         <TouchableOpacity
