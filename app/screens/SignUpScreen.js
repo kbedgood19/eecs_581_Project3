@@ -17,10 +17,8 @@ import {
 import { supabase } from '../database/supabase';
 
 // SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (IMPORTS):
-// 1. REMOVE the static lightTheme import below
-// 2. IMPORT useTheme from '../styles/ThemeContext'
-import { lightTheme } from '../styles/theme';
+// IMPORT useTheme from '../styles/ThemeContext'
+import { useTheme } from '../styles/ThemeContext';
 import CustomButton from '../components/CustomButton';
 
 export default function SignUpScreen({ navigation }) {
@@ -29,6 +27,8 @@ export default function SignUpScreen({ navigation }) {
     // PSEUDOCODE (CONNECT TO GLOBAL THEME):
     // 1. CALL the ThemeContext hook to retrieve the active theme object
     // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
+    const { theme } = useTheme();
+    const styles = createStyles(theme);
     
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -99,7 +99,7 @@ export default function SignUpScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Enter your email"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -111,7 +111,7 @@ export default function SignUpScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Enter a password"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
@@ -121,14 +121,14 @@ export default function SignUpScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Confirm your password"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 secureTextEntry
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
             />
 
             {loading ? (
-                <ActivityIndicator size="large" />
+                <ActivityIndicator size="large" color={theme.colors.primary} />
             ) : (
                 <View style={styles.buttonGroup}>
                     <CustomButton
@@ -150,39 +150,39 @@ export default function SignUpScreen({ navigation }) {
 // PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
 // 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
 // 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: lightTheme.colors.background
+        backgroundColor: theme.colors.background
     },
     scrollContent: {
-        padding: lightTheme.spacing.lg,
+        padding: theme.spacing.lg,
         paddingBottom: 40
     },
     header: {
-        fontSize: lightTheme.typography.title,
+        fontSize: theme.typography.title,
         fontWeight: 'bold',
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
         textAlign: 'center',
         marginTop: 20
     },
     label: {
         fontSize: 14,
         fontWeight: '600',
-        color: lightTheme.colors.text,
+        color: theme.colors.text,
         marginBottom: 6,
         marginLeft: 4
     },
     input: {
         width: '100%',
-        padding: lightTheme.spacing.md,
+        padding: theme.spacing.md,
         borderWidth: 1,
-        borderColor: lightTheme.colors.border,
-        borderRadius: lightTheme.radius.md,
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
-        backgroundColor: lightTheme.colors.surface
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
+        backgroundColor: theme.colors.surface
     },
     buttonGroup: {
         marginTop: 10

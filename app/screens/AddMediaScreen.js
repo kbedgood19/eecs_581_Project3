@@ -18,9 +18,8 @@ import { supabase } from '../database/supabase';
 
 // SPRINT 3 (Lauren) - REQUIREMENT 12
 // PSEUDOCODE (IMPORTS):
-// 1. REMOVE the static lightTheme import below
 // 2. IMPORT useTheme from '../styles/ThemeContext'
-import { lightTheme } from '../styles/theme'; // Assuming lightTheme is exported globally like in EditScreen
+import { useTheme } from '../styles/ThemeContext';
 import CustomButton from '../components/CustomButton';
 import { Star } from 'lucide-react-native'; //star icons for the rating
 
@@ -81,6 +80,8 @@ export default function AddMediaScreen({ navigation }) {
     // PSEUDOCODE (CONNECT TO GLOBAL THEME):
     // 1. CALL the ThemeContext hook to retrieve the active theme object
     // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
+    const { theme } = useTheme();
+    const styles = createStyles(theme);
     
     // Main fields
     const [title, setTitle] = useState('');
@@ -418,7 +419,7 @@ export default function AddMediaScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Title"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 value={title}
                 onChangeText={setTitle}
                 maxLength={MAX_TITLE_LENGTH}
@@ -467,7 +468,7 @@ export default function AddMediaScreen({ navigation }) {
                         ))}
                     </ScrollView>
                 ) : (
-                    <Text style={{ marginLeft: 4, color: lightTheme.colors.secondaryText, fontStyle: 'italic' }}>
+                    <Text style={{ marginLeft: 4, color: theme.colors.secondaryText, fontStyle: 'italic' }}>
                         Please select a Media Type first.
                     </Text>
                 )}
@@ -491,7 +492,7 @@ export default function AddMediaScreen({ navigation }) {
                         ))}
                     </ScrollView>
                 ) : (
-                    <Text style={{ marginLeft: 4, color: lightTheme.colors.secondaryText, fontStyle: 'italic' }}>
+                    <Text style={{ marginLeft: 4, color: theme.colors.secondaryText, fontStyle: 'italic' }}>
                         Please select a Media Type first.
                     </Text>
                 )}
@@ -501,7 +502,7 @@ export default function AddMediaScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Release Year (e.g., 2024)"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 value={releaseYear}
                 onChangeText={(value) => setReleaseYear(value.replace(/[^0-9]/g, ''))}
                 maxLength={4}
@@ -515,7 +516,7 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Director"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={director}
                         onChangeText={setDirector}
                         maxLength={MAX_CREATOR_LENGTH}
@@ -529,7 +530,7 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Author"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={author}
                         onChangeText={setAuthor}
                         maxLength={MAX_CREATOR_LENGTH}
@@ -543,7 +544,7 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Artist"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={artist}
                         onChangeText={setArtist}
                         maxLength={MAX_CREATOR_LENGTH}
@@ -557,7 +558,7 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Developer"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={developer}
                         onChangeText={setDeveloper}
                         maxLength={MAX_CREATOR_LENGTH}
@@ -593,7 +594,7 @@ export default function AddMediaScreen({ navigation }) {
             <TextInput
                 style={[styles.input, styles.reviewInput]}
                 placeholder="Write your thoughts about this item..."
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 value={review}
                 onChangeText={setReview}
                 multiline
@@ -616,15 +617,15 @@ export default function AddMediaScreen({ navigation }) {
 // 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
 // 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
 // 3. Verify activeChipText maintains readable contrast on all 5 themes (e.g., theme.colors.surface or '#FFFFFF')
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
     photoPicker: {
         alignItems: 'center',
-        marginBottom: lightTheme.spacing.lg,
+        marginBottom: theme.spacing.lg,
     },
     photoPreview: {
         width: 150,
         height: 200,
-        borderRadius: lightTheme.radius.md,
+        borderRadius: theme.radius.md,
     },
     photoPlaceholder: {
         width: 150,
@@ -633,81 +634,81 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 1,
         borderStyle: 'dashed',
-        borderColor: lightTheme.colors.border,
-        borderRadius: lightTheme.radius.md,
-        backgroundColor: lightTheme.colors.surface,
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.surface,
     },
     photoText: {
-        color: lightTheme.colors.secondaryText,
+        color: theme.colors.secondaryText,
         fontSize: 13,
         marginTop: 8,
         textAlign: 'center',
     },
     container: {
         flex: 1,
-        backgroundColor: lightTheme.colors.background
+        backgroundColor: theme.colors.background
     },
     scrollContent: {
-        padding: lightTheme.spacing.lg,
+        padding: theme.spacing.lg,
         paddingBottom: 40,
     },
     header: {
-        fontSize: lightTheme.typography.title,
+        fontSize: theme.typography.title,
         fontWeight: 'bold',
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
         textAlign: 'center',
         marginTop: 20
     },
     label: {
         fontSize: 14,
         fontWeight: '600',
-        color: lightTheme.colors.text,
+        color: theme.colors.text,
         marginBottom: 6,
         marginLeft: 4
     },
     input: {
         width: '100%',
-        padding: lightTheme.spacing.md,
+        padding: theme.spacing.md,
         borderWidth: 1,
-        borderColor: lightTheme.colors.border,
-        borderRadius: lightTheme.radius.md,
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
-        backgroundColor: lightTheme.colors.surface
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
+        backgroundColor: theme.colors.surface
     },
     chipContainer: {
-        marginBottom: lightTheme.spacing.lg,
-        marginHorizontal: -lightTheme.spacing.lg,
+        marginBottom: theme.spacing.lg,
+        marginHorizontal: -theme.spacing.lg,
     },
     chipScroll: {
-        paddingHorizontal: lightTheme.spacing.lg,
+        paddingHorizontal: theme.spacing.lg,
         gap: 8,
     },
     chip: {
         paddingVertical: 8,
         paddingHorizontal: 16,
-        borderRadius: lightTheme.radius.full || 50,
-        backgroundColor: lightTheme.colors.surface,
+        borderRadius: theme.radius.full || 50,
+        backgroundColor: theme.colors.surface,
         borderWidth: 1,
-        borderColor: lightTheme.colors.border,
+        borderColor: theme.colors.border,
     },
     activeChip: {
-        backgroundColor: lightTheme.colors.primary,
-        borderColor: lightTheme.colors.primary,
+        backgroundColor: theme.colors.primary,
+        borderColor: theme.colors.primary,
     },
     chipText: {
         fontSize: 14,
-        color: lightTheme.colors.secondaryText,
+        color: theme.colors.secondaryText,
     },
     activeChipText: {
-        color: '#FFFFFF', // SPRINT 3 (Lauren) - change to color: theme.colors.surface
+        color: theme.colors.surface, // MARIE: changed to theme.colors.surface
         fontWeight: '600',
     },
     starRow: {
         flexDirection: 'row',
         gap: 8, //space between stars
-        marginBottom: lightTheme.spacing.lg,
+        marginBottom: theme.spacing.lg,
         marginLeft: 4
     },
     reviewInput: {
