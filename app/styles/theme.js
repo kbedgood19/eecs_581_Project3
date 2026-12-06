@@ -1,6 +1,6 @@
 // File: app/styles/theme.js
 // Purpose: File that defines the light and dark mode themes.
-// Author: Lauren Lee
+// Authors: Lauren Lee
 // External Sources: Gemini (Code Template)
 
 export const lightTheme = {
@@ -65,7 +65,7 @@ export const darkTheme = {
   typography: lightTheme.typography,
 };
 
-// SPRINT 2 TODO (Lauren): Create 3 new custom themes below to give users more variety!
+
 // Suggested concepts (feel free to do whatever you want!): 
 // 1. 'gardenTheme' (greens, earthy, floral)
 // 2. 'tropicalTheme' (vibrant, beachy, warm)
@@ -78,7 +78,7 @@ export const darkTheme = {
 
 
 
-// SPRINT 2 TODO (Lauren): Refactor the getTheme function to handle more than 2 themes.
+
 // 1. Change the parameter from a boolean (isDarkMode = false) to a string (themeName = 'light').
 // 2. Remove the current ternary operator (isDarkMode ? darkTheme : lightTheme).
 // 3. Write a switch statement (or a series of if/else if statements) that checks 'themeName'.
