@@ -1,6 +1,6 @@
 // File: app/screens/CollectionScreen.js
-// Purpose: Displays the user's media collection with search, filtering, sorting, and media details.
-// Authors: Marie Biernacki, Greeshma Kunduri, Jaydine Stiles
+// Purpose: Main catalog view with search, filtering, and media display.
+// Authors: Marie Biernacki, Ximena Bustos, Sabelli Antebi Delmas, Jaydine Stiles, Greeshma Kunduri
 // External Sources: Gemini (Code Template)
 
 import React, { useState, useCallback } from 'react';
@@ -16,38 +16,56 @@ import {
     StatusBar,
     FlatList,
     ActivityIndicator,
-
     Image
 } from 'react-native';
 
-
 import { Search } from 'lucide-react-native';
-import { getTheme } from '../styles/theme';
+
+
+
+import { useTheme } from '../styles/ThemeContext';
 
 
 import { getMediaCatalog } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
 
+// Marie: FORMAT FILTER - physical format options mapped by collection media type filter
+const FORMAT_MAP = {
+    Movies: ['DVD', 'Blu-ray', '4K UHD', 'VHS'],
+    Books: ['Hardcover', 'Paperback'],
+    Music: ['Vinyl', 'CD', 'Cassette'],
+    'Video Games': ['Disc', 'Cartridge']
+};
+
 export default function CollectionScreen({ navigation, route }) {
-    const isDarkMode = false;
-    const theme = getTheme(isDarkMode);
+    
+    // SPRINT 3 (Marie): retrieve active theme and dark flag from ThemeContext
+    const { theme, isDark } = useTheme();
     const styles = createStyles(theme);
 
     const initialQuery = route.params?.initialQuery || '';
 
     const [searchQuery, setSearchQuery] = useState(initialQuery);
     const [activeFilter, setActiveFilter] = useState('All');
-
     const [sortBy, setSortBy] = useState('title_asc');
     const [formatFilter, setFormatFilter] = useState('All');
-    
-    
-    
+
     // New state for database data
     const [mediaItems, setMediaItems] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
     const filters = ['All', 'Movies', 'Music', 'Books', 'Video Games'];
+
+    
+    const formatOptions = activeFilter !== 'All'
+        ? ['All', ...(FORMAT_MAP[activeFilter] || []), 'Unspecified']
+        : [];
+
+    
+    const handleFilterChange = (filter) => {
+        setActiveFilter(filter);
+        setFormatFilter('All');
+    };
 
     // Re-fetch data whenever the screen comes into focus OR filters change
     useFocusEffect(
@@ -67,9 +85,9 @@ export default function CollectionScreen({ navigation, route }) {
                         }
                         return;
                     }
+
                     
-                    
-                    const data = await getMediaCatalog(      
+                    const data = await getMediaCatalog(
                         user.id,
                         searchQuery,
                         activeFilter,
@@ -87,7 +105,7 @@ export default function CollectionScreen({ navigation, route }) {
                     }
                 }
             }
-            
+
             const delaySearch = setTimeout(() => {
                 loadMedia();
             }, 300);
@@ -96,8 +114,6 @@ export default function CollectionScreen({ navigation, route }) {
                 clearTimeout(delaySearch);
                 isActive = false; // prevents state updates if screen is unmounted
             };
-        
-        
         }, [searchQuery, activeFilter, sortBy, formatFilter])
     );
 
@@ -107,8 +123,6 @@ export default function CollectionScreen({ navigation, route }) {
             style={styles.card}
             onPress={() => navigation.navigate('EditMedia', { mediaId: item.id })}
         >
-        
-
             <View style={styles.cardRow}>
                 {item.photo_uri ? (
                     <Image
@@ -143,8 +157,7 @@ export default function CollectionScreen({ navigation, route }) {
                             </>
                         )}
 
-                        
-                                {item.rating != null && (
+                        {item.rating != null && (
                             <>
                                 <Text style={styles.dotSeparator}>•</Text>
                                 <Text style={styles.cardRating}>★ {item.rating}/5</Text>
@@ -168,10 +181,12 @@ export default function CollectionScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
+            {/* SPRINT 3 (Marie): status bar follows global ThemeContext */}
             <StatusBar
-                barStyle={isDarkMode ? "light-content" : "dark-content"}
-                backgroundColor={theme.colors.background}
+                barStyle={isDark ? "light-content" : "dark-content"}
+                backgroundColor={theme.colors.statusBar}
             />
+            
 
             {/* SEARCH BAR */}
             <View style={styles.searchContainer}>
@@ -200,7 +215,7 @@ export default function CollectionScreen({ navigation, route }) {
                                 styles.filterChip,
                                 activeFilter === filter && styles.activeFilterChip
                             ]}
-                            onPress={() => setActiveFilter(filter)}
+                            onPress={() => handleFilterChange(filter)} // SPRINT 3 (Marie): handleFilterChange function needed
                             activeOpacity={0.7}
                         >
                             <Text style={[
@@ -214,7 +229,68 @@ export default function CollectionScreen({ navigation, route }) {
                 </ScrollView>
             </View>
 
+            {/* SORTING */}
+            <View style={styles.filterSection}>
+                <Text style={styles.sectionLabel}>Sort by:</Text>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterScroll}
+                >
+                    {[
+                        { label: 'Title (A–Z)', value: 'title_asc' },
+                        { label: 'Date Added', value: 'date_added' },
+                        { label: 'Highest Rated', value: 'rating_desc' }
+                    ].map(option => (
+                        <TouchableOpacity
+                            key={option.value}
+                            style={[
+                                styles.filterChip,
+                                sortBy === option.value && styles.activeFilterChip
+                            ]}
+                            onPress={() => setSortBy(option.value)}
+                        >
+                            <Text style={[
+                                styles.filterText,
+                                sortBy === option.value && styles.activeFilterText
+                            ]}>
+                                {option.label}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+            </View>
+
             
+            {activeFilter !== 'All' && (
+                <View style={styles.filterSection}>
+                    <Text style={styles.sectionLabel}>Format:</Text>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.filterScroll}
+                    >
+                        {formatOptions.map(format => (
+                            <TouchableOpacity
+                                key={format}
+                                style={[
+                                    styles.filterChip,
+                                    formatFilter === format && styles.activeFilterChip
+                                ]}
+                                onPress={() => setFormatFilter(format)}
+                            >
+                                <Text style={[
+                                    styles.filterText,
+                                    formatFilter === format && styles.activeFilterText
+                                ]}>
+                                    {format}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                </View>
+            )}
+
             {/* MEDIA LIST */}
             {isLoading ? (
                 <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -243,7 +319,7 @@ const createStyles = (theme) => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: theme.colors.surface,
-        borderRadius: theme.radius?.md || 8, // fallback if theme prop doesn't exist
+        borderRadius: theme.radius?.md || 8,
         borderWidth: 1,
         borderColor: theme.colors.border,
         paddingHorizontal: 12,
@@ -260,6 +336,13 @@ const createStyles = (theme) => StyleSheet.create({
     },
     filterSection: {
         marginBottom: theme.spacing?.md || 12,
+    },
+    sectionLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: theme.colors.text,
+        marginHorizontal: 16,
+        marginBottom: 8,
     },
     filterScroll: {
         paddingHorizontal: theme.spacing?.lg || 16,
@@ -288,7 +371,7 @@ const createStyles = (theme) => StyleSheet.create({
     listContainer: {
         flexGrow: 1,
         padding: theme.spacing?.lg || 16,
-        gap: 12, // Spaces out the cards
+        gap: 12,
     },
     emptyState: {
         flex: 1,
@@ -313,8 +396,6 @@ const createStyles = (theme) => StyleSheet.create({
         textAlign: 'center',
         lineHeight: 20,
     },
-
-    
     cardRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -341,8 +422,6 @@ const createStyles = (theme) => StyleSheet.create({
         color: theme.colors.secondaryText,
         textAlign: 'center',
     },
-
-    // New Card Styles
     card: {
         backgroundColor: theme.colors.surface,
         borderRadius: theme.radius?.md || 8,
@@ -352,7 +431,7 @@ const createStyles = (theme) => StyleSheet.create({
         marginBottom: 10,
     },
     cardContent: {
-        flex: 1, //keep the text within the space beside the photo
+        flex: 1,
         flexDirection: 'column',
     },
     cardTitle: {
@@ -382,7 +461,7 @@ const createStyles = (theme) => StyleSheet.create({
     },
     cardRating: {
         fontSize: 12,
-        fontWeight: '600', //same weight as the media type
-        color: '#D99A00', //gold so the rating stands out
-    }
+        fontWeight: '600',
+        color: '#D99A00',
+    },
 });

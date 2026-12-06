@@ -3,6 +3,7 @@
 // Authors: Sabelli Antebi Delmas, Ximena Bustos, Greeshma Kunduri, Lauren Lee, Jaydine Stiles
 // External Sources: Gemini (Code Template)
 
+
 import * as ImagePicker from 'expo-image-picker'; //open the photo library
 import { File, Paths } from 'expo-file-system'; //save photos on the phone
 
@@ -16,7 +17,7 @@ import { View, Text, TextInput, StyleSheet, Alert, ScrollView, TouchableOpacity,
 import { addMediaItem, checkDuplicateMedia } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
 
-import { lightTheme } from '../styles/theme'; // Assuming lightTheme is exported globally like in EditScreen
+import { useTheme } from '../styles/ThemeContext';
 import CustomButton from '../components/CustomButton';
 import { Star } from 'lucide-react-native'; //star icons for the rating
 
@@ -40,7 +41,36 @@ const FORMAT_MAP = {
 
 const STAR_COLOR = '#F5B400'; //gold color for the stars
 
+const MIN_RELEASE_YEAR = 1000;
+const MAX_RELEASE_YEAR = new Date().getFullYear() + 1;
+const MAX_TITLE_LENGTH = 150;
+const MAX_CREATOR_LENGTH = 100;
+const MAX_REVIEW_LENGTH = 500;
+
+// Removes extra spaces at the beginning, end, and between words
+const normalizeText = (value) => {
+    return value.trim().replace(/\s+/g, ' ');
+};
+
+// Converts a title to title case
+const toTitleCase = (value) => {
+  return value.trim().replace(/(^|[\s-])([a-z])/gi, (match, separator, letter) => {
+    return separator + letter.toUpperCase();
+  });
+};
+
+
+const STAR_COLOR = '#F5B400'; //gold color for the stars -sa
+
 export default function AddMediaScreen({ navigation }) {
+    
+    // SPRINT 3 (Lauren) - REQUIREMENT 12
+    // PSEUDOCODE (CONNECT TO GLOBAL THEME):
+    // 1. CALL the ThemeContext hook to retrieve the active theme object
+    // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
+    const { theme } = useTheme();
+    const styles = createStyles(theme);
+    
     // Main fields
     const [title, setTitle] = useState('');
     const [mediaType, setMediaType] = useState('');
@@ -62,7 +92,11 @@ export default function AddMediaScreen({ navigation }) {
     
     const [photoUri, setPhotoUri] = useState(null); //store the selected photo's location
 
-    
+   
+
+    // Prevents multiple save submissions
+    const [isSaving, setIsSaving] = useState(false);
+
     const pickPhoto = async () => {
         try {
             const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(); //request photo access
@@ -94,26 +128,120 @@ export default function AddMediaScreen({ navigation }) {
         }
     };
 
+
+    // SPRINT 3 (Ximena) - VERIFY INPUT
+    // PSEUDOCODE (FULL FORM VALIDATION BEFORE SAVING):
+    // 1. IF isSaving is true, RETURN early to prevent duplicate submissions
+    // 2. NORMALIZE title (trim + collapse extra spaces), trimmedYear, trimmedReview, and the subtype fields
+    // 3. REQUIRED FIELDS CHECK:
+    //    - Verify normalizedTitle, mediaType, genre, format, and trimmedYear are all non-empty
+    //    - (Including format prevents items from silently saving as 'Unspecified' and missing format filters)
+    //    - IF any are missing, show a clear Alert listing what is required and return
+    // 4. VALID OPTION CHECK:
+    //    - Verify mediaType exists in MEDIA_TYPES
+    //    - Verify genre exists in GENRE_MAP[mediaType]
+    //    - Verify format exists in FORMAT_MAP[mediaType]
+    // 5. STRICT RELEASE YEAR CHECK (replaces the loose parseInt check below):
+    //    - Verify trimmedYear contains ONLY 4 numeric digits (e.g., regex /^\d{4}$/) so values like "2024abc", "2024.5", or "-2024" are rejected
+    //    - Parse to integer and verify MIN_RELEASE_YEAR <= yearInt <= MAX_RELEASE_YEAR
+    //    - IF invalid, show an Alert stating the valid year range and return
+    // 6. LENGTH CHECKS:
+    //    - IF normalizedTitle exceeds MAX_TITLE_LENGTH, show an Alert and return
+    //    - IF the active subtype field (director/author/artist/developer) exceeds MAX_CREATOR_LENGTH, show an Alert and return
+    //    - IF trimmedReview exceeds MAX_REVIEW_LENGTH, show an Alert and return (blank reviews must remain allowed)
+    // 7. DEFENSIVE RATING CHECK:
+    //    - IF rating is not null, verify it is a whole number between 1 and 5
+    // 8. CLEAN SUBTYPE PAYLOAD:
+    //    - Build subtypeData using ONLY the active mediaType's normalized creator field (set unrelated creator fields to '')
+    //    - Pass normalizedTitle and trimmedReview into checkDuplicateMedia() and addMediaItem()
+    // 9. MANAGE isSaving:
+    //    - Set isSaving(true) before the async try block
+    //    - Reset isSaving(false) in error paths, when the user taps "Cancel" on the duplicate Alert, and after saveItem finishes
+
     const handleSave = async () => {
-        if (!title.trim() || !mediaType || !genre || !releaseYear.trim()) {
-            Alert.alert('Missing Information', 'Title, Media Type, Genre, and Release Year cannot be blank.');
+        if (isSaving) return;
+
+        const cleanTitle = toTitleCase(title);
+        const cleanYear = releaseYear.trim();
+        const cleanReview = review.trim();
+
+        const cleanDirector = normalizeText(director);
+        const cleanAuthor = normalizeText(author);
+        const cleanArtist = normalizeText(artist);
+        const cleanDeveloper = normalizeText(developer);
+
+        // Checks required fields
+        if (!cleanTitle || !mediaType || !genre || !format || !cleanYear) {
+            Alert.alert(
+                'Missing Information',
+                'Title, Media Type, Genre, Format, and Release Year are required.'
+            );
             return;
         }
 
-        const yearInt = parseInt(releaseYear, 10);
-        if (isNaN(yearInt)) {
-            Alert.alert("Invalid Input", "Release Year must be a valid number.");
+        // Makes sure the selected options are valid
+        if (!MEDIA_TYPES.includes(mediaType) ||
+            !GENRE_MAP[mediaType]?.includes(genre) ||
+            !FORMAT_MAP[mediaType]?.includes(format)) {
+            Alert.alert('Invalid Input', 'Please select valid media options.');
             return;
         }
 
-        // Bundle the subtype data
+        // Accepts exactly four digits for the release year
+        if (!/^\d{4}$/.test(cleanYear)) {
+            Alert.alert('Invalid Year', 'Enter a valid four-digit release year.');
+            return;
+        }
+
+        const yearInt = Number(cleanYear);
+
+        if (yearInt < MIN_RELEASE_YEAR || yearInt > MAX_RELEASE_YEAR) {
+            Alert.alert(
+                'Invalid Year',
+                `Enter a year between ${MIN_RELEASE_YEAR} and ${MAX_RELEASE_YEAR}.`
+            );
+            return;
+        }
+
+        // Checks field length limits
+        if (cleanTitle.length > MAX_TITLE_LENGTH) {
+            Alert.alert('Title Too Long', `Titles cannot exceed ${MAX_TITLE_LENGTH} characters.`);
+            return;
+        }
+
+        const activeCreator = {
+            Movie: cleanDirector,
+            Book: cleanAuthor,
+            Music: cleanArtist,
+            VideoGame: cleanDeveloper
+        }[mediaType];
+
+        if (activeCreator.length > MAX_CREATOR_LENGTH) {
+            Alert.alert('Name Too Long', `Creator names cannot exceed ${MAX_CREATOR_LENGTH} characters.`);
+            return;
+        }
+
+        if (cleanReview.length > MAX_REVIEW_LENGTH) {
+            Alert.alert('Review Too Long', `Reviews cannot exceed ${MAX_REVIEW_LENGTH} characters.`);
+            return;
+        }
+
+        if (rating !== null &&
+            (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+            Alert.alert('Invalid Rating', 'Rating must be between 1 and 5 stars.');
+            return;
+        }
+
+        // Includes only the creator field that matches the selected media type
         const subtypeData = {
-            director: director.trim(),
-            author: author.trim(),
-            artist: artist.trim(),
-            developer: developer.trim(),
-            format: format || 'Unspecified'
+            director: mediaType === 'Movie' ? cleanDirector : '',
+            author: mediaType === 'Book' ? cleanAuthor : '',
+            artist: mediaType === 'Music' ? cleanArtist : '',
+            developer: mediaType === 'VideoGame' ? cleanDeveloper : '',
+            format: format
         };
+
+        setIsSaving(true);
 
         try {
 
@@ -121,15 +249,15 @@ export default function AddMediaScreen({ navigation }) {
             const { data: { user }, error: userError } = await supabase.auth.getUser();
 
             if (userError || !user) {
+                setIsSaving(false);
                 Alert.alert('Authentication Error', 'You must be logged in to save media.');
                 return;
             }
-        
-
+            
             // Checks wheher this item already exists in the user's collection
             const duplicate = await checkDuplicateMedia(
                 user.id,
-                title.trim(),
+                cleanTitle,
                 mediaType
             );
 
@@ -137,7 +265,7 @@ export default function AddMediaScreen({ navigation }) {
             const saveItem = async (copyNumber) => {
                 try {
                     const mediaId = await addMediaItem(
-                        title.trim(),
+                        cleanTitle,
                         mediaType,
                         genre,
                         yearInt,
@@ -145,7 +273,7 @@ export default function AddMediaScreen({ navigation }) {
                         user.id,
                         photoUri,
                         rating, //star rating or null
-                        review.trim(), //written review
+                        cleanReview, //written review
                         copyNumber
                     );
                     console.log(`\n=== NEW ITEM SAVED: ID ${mediaId} ===`);
@@ -159,6 +287,8 @@ export default function AddMediaScreen({ navigation }) {
                 } catch (error) {
                     console.error('Error saving media:', error);
                     Alert.alert('Error', 'Could not save media to the database.');
+                } finally {
+                    setIsSaving(false);
                 }
             };
 
@@ -171,7 +301,8 @@ export default function AddMediaScreen({ navigation }) {
                     [
                         {
                             text: 'Cancel',
-                            style: 'cancel'
+                            style: 'cancel',
+                            onPress: () => setIsSaving(false)
                         },
                         {
                             text: 'Add Anyway',
@@ -184,16 +315,38 @@ export default function AddMediaScreen({ navigation }) {
                 await saveItem(1);
             }
         } catch (error) {
+            setIsSaving(false);
             console.error('Error checking for duplicates:', error);
             Alert.alert('Error', 'Could not check for duplicate media.');
         }
     };
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+           
+           {/* SPRINT 3 (Lauren) - REQUIREMENT 12
+                PSEUDOCODE (INLINE THEME REFERENCES):
+                Update every inline reference to lightTheme in the JSX below (all TextInput
+                placeholderTextColor props and the "Please select a Media Type first." helper texts)
+                to read from the active theme object retrieved from ThemeContext */}
+           
+
+            {/* SPRINT 3 (Ximena) - VERIFY INPUT
+                PSEUDOCODE (UI INPUT CONSTRAINTS & CLEANUP):
+                1. ADD keyboardShouldPersistTaps="handled" to the ScrollView above so tapping buttons while keyboard is open works cleanly
+                2. ADD maxLength props to TextInputs:
+                   - Title -> MAX_TITLE_LENGTH
+                   - Release Year -> 4, AND inside onChangeText strip any non-digit characters (replace /[^0-9]/g with '') before calling setReleaseYear
+                   - Director, Author, Artist, Developer -> MAX_CREATOR_LENGTH
+                   - Review -> MAX_REVIEW_LENGTH
+                3. ON Media Type chip onPress: ALSO clear director, author, artist, and developer states when switching types
+                   so previously typed values for another media type do not linger in state
+                4. OPTIONAL: Display a small character counter below the Review TextInput (e.g., "{review.length} / {MAX_REVIEW_LENGTH}")
+                5. WHILE isSaving is true, prevent pressing "Save Item" again (e.g., change button title to "Saving..." or show loading state) */}
+
             <Text style={styles.header}>Add New Media</Text>
 
-
+         
 
             <TouchableOpacity
                 style={styles.photoPicker}
@@ -223,9 +376,10 @@ export default function AddMediaScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Title"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 value={title}
                 onChangeText={setTitle}
+                maxLength={MAX_TITLE_LENGTH}
             />
 
             <Text style={styles.label}>Media Type</Text>
@@ -239,6 +393,11 @@ export default function AddMediaScreen({ navigation }) {
                                 setMediaType(type);
                                 setGenre(''); // Clear the genre if the media type changes
                                 setFormat(''); // clear the format if the media type changes
+
+                                setDirector('');
+                                setAuthor('');
+                                setArtist('');
+                                setDeveloper('');
                             }}
                         >
                             <Text style={[styles.chipText, mediaType === type && styles.activeChipText]}>
@@ -266,7 +425,7 @@ export default function AddMediaScreen({ navigation }) {
                         ))}
                     </ScrollView>
                 ) : (
-                    <Text style={{ marginLeft: 4, color: lightTheme.colors.secondaryText, fontStyle: 'italic' }}>
+                    <Text style={{ marginLeft: 4, color: theme.colors.secondaryText, fontStyle: 'italic' }}>
                         Please select a Media Type first.
                     </Text>
                 )}
@@ -290,7 +449,7 @@ export default function AddMediaScreen({ navigation }) {
                         ))}
                     </ScrollView>
                 ) : (
-                    <Text style={{ marginLeft: 4, color: lightTheme.colors.secondaryText, fontStyle: 'italic' }}>
+                    <Text style={{ marginLeft: 4, color: theme.colors.secondaryText, fontStyle: 'italic' }}>
                         Please select a Media Type first.
                     </Text>
                 )}
@@ -300,9 +459,10 @@ export default function AddMediaScreen({ navigation }) {
             <TextInput
                 style={styles.input}
                 placeholder="Release Year (e.g., 2024)"
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 value={releaseYear}
-                onChangeText={setReleaseYear}
+                onChangeText={(value) => setReleaseYear(value.replace(/[^0-9]/g, ''))}
+                maxLength={4}
                 keyboardType="numeric"
             />
 
@@ -313,9 +473,10 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Director"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={director}
                         onChangeText={setDirector}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -326,9 +487,10 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Author"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={author}
                         onChangeText={setAuthor}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -339,9 +501,10 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Artist"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={artist}
                         onChangeText={setArtist}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
@@ -352,15 +515,15 @@ export default function AddMediaScreen({ navigation }) {
                     <TextInput
                         style={styles.input}
                         placeholder="Developer"
-                        placeholderTextColor={lightTheme.colors.secondaryText}
+                        placeholderTextColor={theme.colors.secondaryText}
                         value={developer}
                         onChangeText={setDeveloper}
+                        maxLength={MAX_CREATOR_LENGTH}
                     />
                 </>
             )}
 
             
-
             <Text style={styles.label}>Rating</Text>
             <View style={styles.starRow}>
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -383,15 +546,16 @@ export default function AddMediaScreen({ navigation }) {
             <TextInput
                 style={[styles.input, styles.reviewInput]}
                 placeholder="Write your thoughts about this item..."
-                placeholderTextColor={lightTheme.colors.secondaryText}
+                placeholderTextColor={theme.colors.secondaryText}
                 value={review}
                 onChangeText={setReview}
                 multiline
                 textAlignVertical="top"
+                maxLength={MAX_REVIEW_LENGTH}
             />
 
             <View style={styles.buttonGroup}>
-                <CustomButton title="Save Item" onPress={handleSave} />
+                <CustomButton title={isSaving ? "Saving..." : "Save Item"} onPress={handleSave} />
                 <View style={{ height: 10 }} />
                 <CustomButton title="Cancel" onPress={() => navigation.goBack()} />
             </View>
@@ -399,15 +563,21 @@ export default function AddMediaScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+
+// SPRINT 3 (Lauren) - REQUIREMENT 12
+// PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
+// 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
+// 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
+// 3. Verify activeChipText maintains readable contrast on all 5 themes (e.g., theme.colors.surface or '#FFFFFF')
+const createStyles = (theme) => StyleSheet.create({
     photoPicker: {
         alignItems: 'center',
-        marginBottom: lightTheme.spacing.lg,
+        marginBottom: theme.spacing.lg,
     },
     photoPreview: {
         width: 150,
         height: 200,
-        borderRadius: lightTheme.radius.md,
+        borderRadius: theme.radius.md,
     },
     photoPlaceholder: {
         width: 150,
@@ -416,81 +586,81 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 1,
         borderStyle: 'dashed',
-        borderColor: lightTheme.colors.border,
-        borderRadius: lightTheme.radius.md,
-        backgroundColor: lightTheme.colors.surface,
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.surface,
     },
     photoText: {
-        color: lightTheme.colors.secondaryText,
+        color: theme.colors.secondaryText,
         fontSize: 13,
         marginTop: 8,
         textAlign: 'center',
     },
     container: {
         flex: 1,
-        backgroundColor: lightTheme.colors.background
+        backgroundColor: theme.colors.background
     },
     scrollContent: {
-        padding: lightTheme.spacing.lg,
+        padding: theme.spacing.lg,
         paddingBottom: 40,
     },
     header: {
-        fontSize: lightTheme.typography.title,
+        fontSize: theme.typography.title,
         fontWeight: 'bold',
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
         textAlign: 'center',
         marginTop: 20
     },
     label: {
         fontSize: 14,
         fontWeight: '600',
-        color: lightTheme.colors.text,
+        color: theme.colors.text,
         marginBottom: 6,
         marginLeft: 4
     },
     input: {
         width: '100%',
-        padding: lightTheme.spacing.md,
+        padding: theme.spacing.md,
         borderWidth: 1,
-        borderColor: lightTheme.colors.border,
-        borderRadius: lightTheme.radius.md,
-        marginBottom: lightTheme.spacing.lg,
-        color: lightTheme.colors.text,
-        backgroundColor: lightTheme.colors.surface
+        borderColor: theme.colors.border,
+        borderRadius: theme.radius.md,
+        marginBottom: theme.spacing.lg,
+        color: theme.colors.text,
+        backgroundColor: theme.colors.surface
     },
     chipContainer: {
-        marginBottom: lightTheme.spacing.lg,
-        marginHorizontal: -lightTheme.spacing.lg,
+        marginBottom: theme.spacing.lg,
+        marginHorizontal: -theme.spacing.lg,
     },
     chipScroll: {
-        paddingHorizontal: lightTheme.spacing.lg,
+        paddingHorizontal: theme.spacing.lg,
         gap: 8,
     },
     chip: {
         paddingVertical: 8,
         paddingHorizontal: 16,
-        borderRadius: lightTheme.radius.full || 50,
-        backgroundColor: lightTheme.colors.surface,
+        borderRadius: theme.radius.full || 50,
+        backgroundColor: theme.colors.surface,
         borderWidth: 1,
-        borderColor: lightTheme.colors.border,
+        borderColor: theme.colors.border,
     },
     activeChip: {
-        backgroundColor: lightTheme.colors.primary,
-        borderColor: lightTheme.colors.primary,
+        backgroundColor: theme.colors.primary,
+        borderColor: theme.colors.primary,
     },
     chipText: {
         fontSize: 14,
-        color: lightTheme.colors.secondaryText,
+        color: theme.colors.secondaryText,
     },
     activeChipText: {
-        color: '#FFFFFF',
+        color: theme.colors.surface, // MARIE: changed to theme.colors.surface
         fontWeight: '600',
     },
     starRow: {
         flexDirection: 'row',
         gap: 8, //space between stars
-        marginBottom: lightTheme.spacing.lg,
+        marginBottom: theme.spacing.lg,
         marginLeft: 4
     },
     reviewInput: {

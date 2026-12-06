@@ -1,11 +1,12 @@
 // File: app/screens/HomeScreen.js
-// Purpose: Foundational home screen that displays the app title and functional navigation buttons.
-// Author: Lauren Lee
+// Purpose: Main screen with media stats, search, quick actions, and recently added items.
+// Authors: Kaitlyn Bedgood, Lauren Lee, Jaydine Stiles
+// External Sources: Gemini (Code Template)
 
 // Import React and useState for managing the search input.
 import React, { useState, useCallback } from "react";
-import { useFocusEffect } from "@react-navigation/native";
-
+import { useFocusEffect } from "@react-navigation/native"; // Runs code every time the screen opens
+import CustomButton from "../components/CustomButton"; // Reusable button
 
 // Import React Native components.
 import {
@@ -13,7 +14,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Switch,
   StatusBar,
   ScrollView,
   TextInput,
@@ -26,25 +26,23 @@ import {
   Heart,
   Clock,
   Search,
+  User, // User icon for Account screen navigation
 } from "lucide-react-native";
 
-// Import the shared theme configuration (light and dark mode).
-import { getTheme } from "../styles/theme";
-import { supabase } from "../database/supabase";
+// Global theme and Supabase connection
+import { useTheme } from "../styles/ThemeContext";
+import { supabase } from "../database/supabase"; // Used to get the signed in user and log out
 
-// SUPABASE INTEGRATION
+
+// Loads the user's media items from Supabase
 import { getMediaCatalog } from "../database/supabaseController";
 
 export default function HomeScreen({
-  navigation, // MARIE: Added for connecting the different screens
+  navigation, 
   // Data passed from the parent component or database.
   totalItems = 0,
   recentItems = [],
   favoriteItems = [],
-
-  // Dark mode state and callback.
-  isDarkMode = false,
-  onToggleTheme = () => {},
 
   // Navigation callbacks for moving to other screens.
   onNavigateCollection = () => {},
@@ -55,26 +53,28 @@ export default function HomeScreen({
   // Callback used to send the search query to the Collection Screen.
   onSearch = () => {},
 }) {
-  // Select the appropriate theme based on the current dark mode setting.
-  const theme = getTheme(isDarkMode);
+
+  // Get the active theme and if it is dark
+  const { theme, isDark } = useTheme();
 
   // Generate styles using the selected theme colors.
   const styles = createStyles(theme);
 
   // Store the text entered into the search bar.
   const [searchQuery, setSearchQuery] = useState("");
-  
-  // Marie: SUPABASE INTEGRATION
+
+  // All media items loaded from Supabase
   const [catalogItems, setCatalogItems] = useState([]);
 
+  // Reload the dashboard data every time the screen opens
   useFocusEffect(
     useCallback(() => {
-      let isActive = true;
+      let isActive = true; // Avoids updating state after the screen closes
 
       async function loadDashboardData() {
         try {
           const { data: { user }, error } = await supabase.auth.getUser();
-          if (error || !user) return;
+          if (error || !user) return; // No signed in user
 
           // fetch items ordered newest first for the recently added section
           const items = await getMediaCatalog(user.id, '', 'All', 'date_added');
@@ -89,20 +89,22 @@ export default function HomeScreen({
       loadDashboardData();
 
       return () => {
-        isActive = false;
+        isActive = false; // Screen closed
       };
     }, [])
   );
 
-  // Marie: SUPABASE INTEGRATION
-  const displayTotal = catalogItems.length;
-  const displayRecent = catalogItems.slice(0, 3);
+  // Values shown on the dashboard
+  const displayTotal = catalogItems.length; // Total number of items
+  const displayRecent = catalogItems.slice(0, 3); // 3 newest items
   
+  const displayFavoritesCount = catalogItems.filter(item => item.rating === 5).length; // Favorites are items rated 5 stars
+
   // Sign the current user out of Supabase.
   const handleLogout = async () => {
   const { error } = await supabase.auth.signOut();
 
-  if (error) {
+  if (error) { // Show the error in the console if logout fails
       console.error("Logout failed:", error.message);
   }
 };
@@ -110,11 +112,10 @@ export default function HomeScreen({
   // Handle search submission.
   // Remove unnecessary spaces and only search when the input is not empty.
   const handleSearch = () => {
-    const query = searchQuery.trim();
+    const query = searchQuery.trim(); // Remove extra spaces
 
     if (query.length > 0) {
-      // onSearch(query);
-      // MARIE: passing query to collection screen
+      // Send the search text to the Collection Screen
       navigation.navigate('Collection', {initialQuery: query});
     }
   };
@@ -154,9 +155,9 @@ export default function HomeScreen({
   return (
     <View style={styles.container}>
 
-      {/* Adjust the status bar text color for light and dark mode. */}
+      {/* Status bar follows the global theme */}
       <StatusBar
-        barStyle={isDarkMode ? "light-content" : "dark-content"}
+        barStyle={isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.colors.statusBar}
       />
 
@@ -179,21 +180,16 @@ export default function HomeScreen({
             </Text>
           </View>
 
-          {/* Allows the user to switch between light and dark mode. */}
+          {/* Button that opens the Account screen */}
           <View style={styles.themeToggle}>
-            <Text style={styles.themeIcon}>
-              {isDarkMode ? "☾" : "☀"}
-            </Text>
-
-            <Switch
-              value={isDarkMode}
-              onValueChange={onToggleTheme}
-              trackColor={{
-                false: "#C9CED8",
-                true: theme.colors.primary,
-              }}
-              thumbColor="#FFFFFF"
-            />
+            <TouchableOpacity
+              style={styles.accountButton}
+              onPress={() => navigation.navigate('Account')}
+              activeOpacity={0.7}
+              accessibilityLabel="Open Account Settings"
+            >
+              <User size={21} color={theme.colors.text} />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -221,7 +217,7 @@ export default function HomeScreen({
           </View>
 
           <View style={styles.summaryInfo}>
-            {/* Marie: changed to displayTotal*/}
+            {/* Total number of items */}
             <Text style={styles.summaryNumber}>
               {displayTotal}
             </Text>
@@ -280,8 +276,6 @@ export default function HomeScreen({
               color={theme.colors.primary}
             />
           }
-          // MARIE: modified to connect screens
-          //onPress={onNavigateCollection}
           onPress={() => navigation.navigate('Collection')}
         />
 
@@ -295,22 +289,20 @@ export default function HomeScreen({
               color={theme.colors.primary}
             />
           }
-          //onPress={onNavigateAdd}
-          // MARIE: modified to connect screens
           onPress={() => navigation.navigate('AddMedia')}
         />
 
         {/* Navigate to the user's favorite media. */}
         <ActionCard
           title="Favorites"
-          description={`${favoriteItems.length} favorite items`}
+          description={`${displayFavoritesCount} favorite items`}
           icon={
             <Heart
               size={25}
               color="#D66B82"
             />
           }
-          onPress={onNavigateFavorites}
+          onPress={() => navigation.navigate('Favorites')}
         />
 
         {/* ================= RECENTLY ADDED ================= */}
@@ -320,7 +312,7 @@ export default function HomeScreen({
             Recently Added
           </Text>
 
-          {/* Marie: SUPABASE INTEGRATION */}
+          {/* View All only shows when there are recent items */}
           {displayRecent.length > 0 && (
             <TouchableOpacity
               onPress={() => navigation.navigate('Collection')}
@@ -333,9 +325,10 @@ export default function HomeScreen({
           )}
         </View>
 
-        {/* Marie: SUPABASE INTEGRATION */}
+        {/* Recent items, or an empty message if there are none */}
         {displayRecent.length > 0 ? (
           displayRecent.map((item) => (
+            // Tapping a recent item opens it in EditMedia
             <TouchableOpacity
               key={item.id}
               style={styles.recentCard}
@@ -354,6 +347,7 @@ export default function HomeScreen({
                   {item.title}
                 </Text>
 
+                {/* Type and format of the item */}
                 <Text style={styles.actionDescription}>
                   {item.type_name || "Media"}
                   {" · "}
@@ -383,12 +377,9 @@ export default function HomeScreen({
           Organize. Collect. Enjoy.
         </Text>
         {/* ================= LOGOUT ================= */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-        >
-          <Text style={styles.logoutText}>Log Out</Text>
-        </TouchableOpacity>
+        <View style={{ marginTop: 20 }}>
+          <CustomButton title="Log Out" onPress={handleLogout} />
+        </View>
 
       </ScrollView>
     </View>
@@ -425,28 +416,30 @@ const createStyles = (theme) =>
       marginBottom: 40,
     },
 
+    // App name in the header.
     appName: {
       fontSize: 22,
       fontWeight: "bold",
       color: theme.colors.text,
     },
 
+    // Text below the app name.
     subtitle: {
       fontSize: 13,
       color: theme.colors.secondaryText,
       marginTop: 5,
     },
 
-    // Dark mode switch layout.
-    themeToggle: {
-      flexDirection: "row",
+    // Rounded icon button for navigating to AccountScreen
+    accountButton: {
+      width: 38,
+      height: 38,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      justifyContent: "center",
       alignItems: "center",
-      gap: 5,
-    },
-
-    themeIcon: {
-      fontSize: 20,
-      color: theme.colors.text,
     },
 
     // Welcome message spacing.
@@ -454,6 +447,7 @@ const createStyles = (theme) =>
       marginBottom: 30,
     },
 
+    // Big welcome title.
     welcomeTitle: {
       fontSize: 32,
       fontWeight: "bold",
@@ -495,6 +489,7 @@ const createStyles = (theme) =>
       marginLeft: 18,
     },
 
+    // Total items number.
     summaryNumber: {
       fontSize: 27,
       fontWeight: "bold",
@@ -576,6 +571,7 @@ const createStyles = (theme) =>
       marginLeft: 15,
     },
 
+    // Action and recent item title.
     actionTitle: {
       fontSize: 16,
       fontWeight: "600",
@@ -604,6 +600,7 @@ const createStyles = (theme) =>
       marginTop: 20,
     },
 
+    // View All link.
     viewAll: {
       color: theme.colors.primary,
       fontWeight: "600",
@@ -643,6 +640,7 @@ const createStyles = (theme) =>
       borderColor: theme.colors.border,
     },
 
+    // Empty state message.
     emptyText: {
       fontSize: 14,
       fontWeight: "600",
@@ -655,20 +653,7 @@ const createStyles = (theme) =>
       marginTop: 6,
       textAlign: "center",
     },
-    // Logout button.
-    logoutButton: {
-        backgroundColor: theme.colors.primary,
-        padding: 15,
-        borderRadius: theme.radius.md,
-        alignItems: "center",
-        marginTop: 25,
-    },
-
-    logoutText: {
-        color: "#FFFFFF",
-        fontSize: 16,
-        fontWeight: "bold",
-    },
+    
     // Bottom message.
     footer: {
       textAlign: "center",
