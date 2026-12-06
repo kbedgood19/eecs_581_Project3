@@ -1,7 +1,7 @@
-
 // File: app/screens/ResetPasswordScreen.js
-// Purpose: Allow users to set a new password after verifying a reset code.
+// Purpose: Screen where users set a new password using the reset code sent to their email.
 // Authors: Kaitlyn Bedgood, Lauren Lee
+// External Sources: Gemini (Code Template)
 
 import React, { useState } from 'react';
 import {
@@ -14,82 +14,51 @@ import {
     ActivityIndicator
 } from 'react-native';
 
-import { supabase } from '../database/supabase';
+import { supabase } from '../database/supabase'; // Used to verify the code and update the password
 
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (IMPORTS):
-// 2. IMPORT useTheme from '../styles/ThemeContext'
-import { useTheme } from '../styles/ThemeContext';
-import CustomButton from '../components/CustomButton';
+import { useTheme } from '../styles/ThemeContext'; // Global theme
+import CustomButton from '../components/CustomButton'; // Reusable button
 
-
-// SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-// PSEUDOCODE (PROPS & STATE FOR OTP VERIFICATION):
-// 1. ACCEPT { route, navigation, setIsPasswordRecovery } as props in ResetPasswordScreen
-// 2. ADD state for email, initialized from route?.params?.email with an empty string fallback
-// 3. ADD state for code (the OTP reset code entered by the user), initialized to ''
-// 4. ADD boolean state isCodeVerified, initialized to false
-//    (Why: OTP codes are single-use. If verifyOtp succeeds but updateUser fails—such as reusing the old password—
-//    tracking isCodeVerified lets the user retry updateUser without failing on an already-consumed OTP)
 
 export default function ResetPasswordScreen({ route, navigation, setIsPasswordRecovery }) {
 
-    // SPRINT 3 (Lauren) - REQUIREMENT 12
-    // PSEUDOCODE (CONNECT TO GLOBAL THEME):
-    // 1. CALL the ThemeContext hook to retrieve the active theme object
-    // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
-    const { theme } = useTheme();
-    const styles = createStyles(theme);
+    const { theme } = useTheme(); // Current theme
+    const styles = createStyles(theme); // Build styles with the current theme
 
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [email, setEmail] = useState(route?.params?.email || '');
-    const [code, setCode] = useState('');
+    const [password, setPassword] = useState(''); // New password
+    const [confirmPassword, setConfirmPassword] = useState(''); // New password typed again
+    const [loading, setLoading] = useState(false); // True while a request is running
+    const [email, setEmail] = useState(route?.params?.email || ''); // Email sent from ForgotPassword, or empty
+    const [code, setCode] = useState(''); // Reset code from the email
+    // Codes can only be used once, so if the code worked but the password update failed,
+    // this lets the user try the password again without checking the code again
     const [isCodeVerified, setIsCodeVerified] = useState(false);
 
 
 
-    // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-    // PSEUDOCODE (VERIFY OTP & UPDATE PASSWORD):
-    // 1. VALIDATE that email.trim(), code.trim(), password, and confirmPassword are all filled in
-    // 2. KEEP the existing password length (>= 6) and password match checks
-    // 3. SET loading to true and inside the try block:
-    //    a. IF isCodeVerified is false:
-    //       - CALL setIsPasswordRecovery(true) BEFORE calling verifyOtp so AppNavigator keeps this screen mounted
-    //       - CALL supabase.auth.verifyOtp with { email: email.trim(), token: code.trim(), type: 'recovery' }
-    //       - IF verifyOtp returns an error:
-    //           * CALL setIsPasswordRecovery(false)
-    //           * SHOW an Alert with the error message and return early
-    //       - SET isCodeVerified to true
-    //    b. CALL supabase.auth.updateUser({ password }) (existing step)
-    //       - IF updateUser returns an error, SHOW an Alert with the error message and return early
-    //         (Note: leave isPasswordRecovery and isCodeVerified true so the user can fix the password and retry)
-    //    c. CALL supabase.auth.signOut() to clear the temporary recovery session, then CALL setIsPasswordRecovery(false)
-    //    d. CLEAR code, password, confirmPassword, and RESET isCodeVerified to false
-    //    e. SHOW the success Alert and, on 'OK', NAVIGATE back to the 'Login' screen (e.g., navigation.popToTop() or navigation.navigate('Login'))
-   const handleUpdatePassword = async () => {
-    if (!email.trim() || !code.trim() || !password || !confirmPassword) {
+    // Check the reset code, then save the new password
+    const handleUpdatePassword = async () => {
+    if (!email.trim() || !code.trim() || !password || !confirmPassword) { // All fields are required
         Alert.alert('Missing Information', 'Please fill in all fields.');
         return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 6) { // Minimum password length
         Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
         return;
     }
 
-    if (password !== confirmPassword) {
+    if (password !== confirmPassword) { // Both passwords must match
         Alert.alert('Password Mismatch', 'Passwords do not match.');
         return;
     }
 
-    setLoading(true);
+    setLoading(true); // Show the loading spinner
 
     try {
         // Verify the reset code if it has not already been verified.
         if (!isCodeVerified) {
-            setIsPasswordRecovery(true);
+            setIsPasswordRecovery(true); // Keep this screen open while recovering the password
 
             const { error: verifyError } = await supabase.auth.verifyOtp({
                 email: email.trim(),
@@ -97,13 +66,13 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
                 type: 'recovery'
             });
 
-            if (verifyError) {
+            if (verifyError) { // Wrong or expired code
                 setIsPasswordRecovery(false);
                 Alert.alert('Error', verifyError.message);
                 return;
             }
 
-            setIsCodeVerified(true);
+            setIsCodeVerified(true); // Code worked, do not check it again
         }
 
         // Update the user's password.
@@ -111,7 +80,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
             password: password
         });
 
-        if (error) {
+        if (error) { // For example, using the same old password
             Alert.alert('Error', error.message);
             return;
         }
@@ -127,6 +96,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
             return;
         }
 
+        // Reset everything after a successful change
         setIsPasswordRecovery(false);
         setIsCodeVerified(false);
 
@@ -140,7 +110,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
             [
                 {
                     text: 'OK',
-                    onPress: () => navigation.popToTop()
+                    onPress: () => navigation.popToTop() // Go back to the login screen
                 }
             ]
         );
@@ -152,18 +122,13 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
     }
 };
 
-    // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-    // PSEUDOCODE (SAFE BACK TO LOGIN HANDLER):
-    // 1. CREATE an async handleBackToLogin helper function
-    // 2. IF isCodeVerified is true, CALL supabase.auth.signOut() first so the temporary recovery session
-    //    cannot drop the user into HomeScreen without finishing the reset
-    // 3. CALL setIsPasswordRecovery(false) and SET isCodeVerified to false
-    // 4. NAVIGATE back to the 'Login' screen
+    // Go back to login safely
+    // If the code was already verified, sign out first so the user does not end up on Home without finishing the reset
     const handleBackToLogin = async () => {
-    setLoading(true);
+    setLoading(true); // Show the loading spinner
 
     try {
-        if (isCodeVerified) {
+        if (isCodeVerified) { // End the temporary recovery session
             const { error } = await supabase.auth.signOut();
 
             if (error) {
@@ -175,7 +140,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
         setIsPasswordRecovery(false);
         setIsCodeVerified(false);
 
-        navigation.popToTop();
+        navigation.popToTop(); // Go back to the login screen
 
     } catch (error) {
         Alert.alert('Error', 'Something went wrong. Please try again.');
@@ -190,30 +155,13 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
             keyboardShouldPersistTaps="handled"
         >
 
-            {/* SPRINT 3 (Lauren) - REQUIREMENT 12
-                PSEUDOCODE (INLINE THEME REFERENCES):
-                1. Update every placeholderTextColor below to use the active theme's secondaryText color
-                2. Pass the active theme's primary color to ActivityIndicator for visibility on dark themes */}
-
-            
-            {/* SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-                PSEUDOCODE (ADD EMAIL & OTP INPUTS + BACK BUTTON):
-                1. UPDATE the description text to instruct the user to enter the code from their email and their new password
-                2. ADD a labeled TextInput for Email (bound to email state, autoCapitalize="none", keyboardType="email-address")
-                   - Disable editing once isCodeVerified is true
-                3. ADD a labeled TextInput for Reset Code (bound to code state, keyboardType="number-pad", autoCapitalize="none")
-                   - Do NOT hardcode maxLength={6} in case Supabase sends an 8-digit token
-                   - Disable editing once isCodeVerified is true
-                4. REUSE styles.label, styles.input, and the theme's secondaryText placeholder color so these inputs
-                   stay consistent with Lauren's Requirement 12 theme updates
-                5. ADD a 10px spacer View and a "Back to Login" CustomButton inside the styles.buttonGroup View below "Update Password", calling handleBackToLogin */}
-            
-            
+            {/* Title and instructions */}
             <Text style={styles.header}>Reset Password</Text>
 
             <Text style={styles.description}>
                 Enter the reset code from your email and your new password.
             </Text>
+            {/* Email input, locked after the code is verified */}
             <Text style={styles.label}>Email</Text>
             <TextInput
                 style={styles.input}
@@ -226,6 +174,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
                 editable={!isCodeVerified}
             />
 
+            {/* Reset code input, locked after the code is verified */}
             <Text style={styles.label}>Reset Code</Text>
             <TextInput
                 style={styles.input}
@@ -238,6 +187,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
                 editable={!isCodeVerified}
             />
 
+            {/* New password inputs */}
             <Text style={styles.label}>New Password</Text>
             <TextInput
                 style={styles.input}
@@ -260,6 +210,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
                 onChangeText={setConfirmPassword}
             />
 
+            {/* Spinner while loading, buttons otherwise */}
             {loading ? (
                 <ActivityIndicator size="large" color={theme.colors.primary} />
             ) : (
@@ -279,10 +230,7 @@ export default function ResetPasswordScreen({ route, navigation, setIsPasswordRe
     );
 }
 
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
-// 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
-// 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
+// Styles are built with the theme so the screen updates when it changes
 const createStyles = (theme) => StyleSheet.create({
     container: {
         flex: 1,
@@ -313,6 +261,7 @@ const createStyles = (theme) => StyleSheet.create({
         marginBottom: 6,
         marginLeft: 4
     },
+    // Text boxes
     input: {
         width: '100%',
         padding: theme.spacing.md,

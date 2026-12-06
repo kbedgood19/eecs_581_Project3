@@ -1,12 +1,12 @@
 // File: app/components/CustomButton.js
-// Purpose: Reusable touch target component that inherits global theme properties.
-// Author: Sabelli Antebi Delmas, Marie Biernacki
+// Purpose: Reusable button that uses the app theme and supports light and dark mode.
+// Authors: Sabelli Antebi Delmas
 // External Sources: Gemini (Code Template)
 
 // Import React Native components.
 import { TouchableOpacity, Text, StyleSheet } from "react-native";
 
-// Marie: connect button to global theme context for requirement 12
+// Connect button to global theme context 
 import { useTheme } from "../styles/ThemeContext";
 
 // Reusable button used across the app.
@@ -19,17 +19,16 @@ export default function CustomButton({
     themeOverride = null,
 }) {
 
-    // SPRINT 3 (Marie): use preview theme if provided, otherwise fall back to global theme
-    const { theme } = useTheme();
-    const activeTheme = themeOverride || theme;
+    const { theme } = useTheme(); // Current global theme
+    const activeTheme = themeOverride || theme; // Use the override if one is passed
 
-    // Generate styles using the active theme colors.
+    // Build styles using the active theme colors
     const styles = createStyles(activeTheme);
 
     return (
         <TouchableOpacity
             style={styles.button}
-            activeOpacity={0.7}
+            activeOpacity={0.7} // Button fades a little when tapped
             onPress={onPress}
         >
             <Text style={styles.text}>{title}</Text>
@@ -37,13 +36,13 @@ export default function CustomButton({
     );
 }
 
-//custom button styles
-//createStyles() receives the current theme so the button
-//automatically updates its colors when dark mode changes.
+// Custom button styles
+// CreateStyles() receives the current theme so the button
+// Automatically updates its colors when dark mode changes.
 const createStyles = (theme) =>
     StyleSheet.create({
 
-    //shape and color of the touch target.
+    // Shape and color of the touch target.
     button: {
         backgroundColor: theme.colors.primary,
         paddingVertical: theme.spacing.md,
@@ -55,9 +54,9 @@ const createStyles = (theme) =>
         justifyContent: "center",
     },
 
-    //button text.
-    //'surface' is white in light mode and dark in dark mode,
-    //so the text always has high contrast against the primary color.
+    // Button text.
+    // 'Surface' is white in light mode and dark in dark mode,
+    // So the text always has high contrast against the primary color.
     text: {
         fontSize: theme.typography.body,
         fontWeight: "600",

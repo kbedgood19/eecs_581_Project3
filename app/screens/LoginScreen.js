@@ -1,7 +1,7 @@
-
- // File: app/screens/LoginScreen.js
- // Purpose: Allow users to log in using Supabase.
- // Authors: Kaitlyn Bedgood, Lauren Lee
+// File: app/screens/LoginScreen.js
+// Purpose: Login screen where users sign in with their email and password.
+// Authors: Kaitlyn Bedgood, Lauren Lee
+// External Sources: Gemini (Code Template)
 
 import React, { useState } from 'react';
 import {
@@ -14,50 +14,45 @@ import {
     ActivityIndicator
 } from 'react-native';
 
-import { supabase } from '../database/supabase';
+import { supabase } from '../database/supabase'; // Used to sign in
 
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// IMPORT useTheme from '../styles/ThemeContext'
-import { useTheme } from '../styles/ThemeContext';
-import CustomButton from '../components/CustomButton';
+import { useTheme } from '../styles/ThemeContext'; // Global theme
+import CustomButton from '../components/CustomButton'; // Reusable button
 
 export default function LoginScreen({ navigation }) {
 
-    // SPRINT 3 (Lauren) - REQUIREMENT 12
-    // PSEUDOCODE (CONNECT TO GLOBAL THEME):
-    // 1. CALL the ThemeContext hook to retrieve the active theme object
-    // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
-    const { theme } = useTheme();
-    const styles = createStyles(theme);
+    const { theme } = useTheme(); // Current theme
+    const styles = createStyles(theme); // Build styles with the current theme
 
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [email, setEmail] = useState(''); // Email typed by the user
+    const [password, setPassword] = useState(''); // Password typed by the user
+    const [loading, setLoading] = useState(false); // True while signing in
 
+    // Sign the user in with email and password
     const handleLogin = async () => {
-        if (!email.trim() || !password) {
+        if (!email.trim() || !password) { // Both fields are required
             Alert.alert('Missing Information', 'Please enter your email and password.');
             return;
         }
 
-        setLoading(true);
+        setLoading(true); // Show the loading spinner
 
         try {
-            const { error } = await supabase.auth.signInWithPassword({
+            const { error } = await supabase.auth.signInWithPassword({ // Ask Supabase to sign in
                 email: email.trim(),
                 password: password
             });
 
-            if (error) {
+            if (error) { // Wrong email or password
                 Alert.alert('Login Failed', error.message);
                 return;
             }
 
             // App.js will automatically show Home after login.
-        } catch (error) {
+        } catch (error) { // Unexpected error
             Alert.alert('Error', 'Something went wrong. Please try again.');
         } finally {
-            setLoading(false);
+            setLoading(false); // Hide the spinner
         }
     };
 
@@ -68,13 +63,10 @@ export default function LoginScreen({ navigation }) {
             keyboardShouldPersistTaps="handled"
         >
 
-            {/* SPRINT 3 (Lauren) - REQUIREMENT 12
-                PSEUDOCODE (INLINE THEME REFERENCES):
-                1. Update every placeholderTextColor below to use the active theme's secondaryText color
-                2. Pass the active theme's primary color to ActivityIndicator for visibility on dark themes */}
-
+            {/* Title */}
             <Text style={styles.header}>Login</Text>
 
+            {/* Email input */}
             <Text style={styles.label}>Email</Text>
             <TextInput
                 style={styles.input}
@@ -87,16 +79,18 @@ export default function LoginScreen({ navigation }) {
                 onChangeText={setEmail}
             />
 
+            {/* Password input */}
             <Text style={styles.label}>Password</Text>
             <TextInput
                 style={styles.input}
                 placeholder="Enter your password"
                 placeholderTextColor={theme.colors.secondaryText}
-                secureTextEntry
+                secureTextEntry // Hide the password
                 value={password}
                 onChangeText={setPassword}
             />
 
+            {/* Spinner while loading, buttons otherwise */}
             {loading ? (
                 <ActivityIndicator size="large" color={theme.colors.primary}/>
             ) : (
@@ -106,13 +100,13 @@ export default function LoginScreen({ navigation }) {
 
                     <CustomButton
                         title="Create Account"
-                        onPress={() => navigation.navigate('SignUp')}
+                        onPress={() => navigation.navigate('SignUp')} // Go to the sign up screen
                     />
                     <View style={{ height: 10 }} />
 
                     <CustomButton
                         title="Forgot Password?"
-                        onPress={() => navigation.navigate('ForgotPassword')}
+                        onPress={() => navigation.navigate('ForgotPassword')} // Go to the forgot password screen
                     />
                 </View>
             )}
@@ -120,10 +114,7 @@ export default function LoginScreen({ navigation }) {
     );
 }
 
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
-// 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
-// 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
+// Styles are built with the theme so the screen updates when it changes
 const createStyles = (theme) => StyleSheet.create({
     container: {
         flex: 1,
@@ -148,6 +139,7 @@ const createStyles = (theme) => StyleSheet.create({
         marginBottom: 6,
         marginLeft: 4
     },
+    // Email and password text boxes
     input: {
         width: '100%',
         padding: theme.spacing.md,

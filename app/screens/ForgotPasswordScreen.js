@@ -1,7 +1,7 @@
-
 // File: app/screens/ForgotPasswordScreen.js
-// Purpose: Allow users to request a password reset through Supabase.
+// Purpose: Screen where users request an email to reset their password.
 // Authors: Kaitlyn Bedgood, Lauren Lee
+// External Sources: Gemini (Code Template)
 
 import React, { useState } from 'react';
 import {
@@ -14,63 +14,46 @@ import {
     ActivityIndicator
 } from 'react-native';
 
-import { supabase } from '../database/supabase';
-
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (IMPORTS):
-// 2. IMPORT useTheme from '../styles/ThemeContext'
-import { useTheme } from '../styles/ThemeContext';
+import { supabase } from '../database/supabase'; // Used to send the reset email
+import { useTheme } from '../styles/ThemeContext'; // Global theme
 import CustomButton from '../components/CustomButton';
 
 export default function ForgotPasswordScreen({ navigation }) {
-    // SPRINT 3 (Lauren) - REQUIREMENT 12
-    // PSEUDOCODE (CONNECT TO GLOBAL THEME):
-    // 1. CALL the ThemeContext hook to retrieve the active theme object
-    // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
-    const { theme } = useTheme();
-    const styles = createStyles(theme);
+    const { theme } = useTheme(); // Current theme
+    const styles = createStyles(theme); // Build styles with the current theme
     
-    const [email, setEmail] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [email, setEmail] = useState(''); // Email typed by the user
+    const [loading, setLoading] = useState(false); // True while the request is being sent
 
+    // Send a password reset code to the user's email
+    const handleResetPassword = async () => {
+    const trimmedEmail = email.trim(); // Remove extra spaces
 
-
-
-    // SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-    // PSEUDOCODE (REQUEST OTP RESET CODE & NAVIGATE TO RESET SCREEN):
-    // 1. KEEP the empty-email validation and store the trimmed email in a local variable
-    // 2. REMOVE the console.log calling Linking.createURL(...)
-    // 3. CALL supabase.auth.resetPasswordForEmail() with ONLY the trimmed email (remove the { redirectTo: ... } object)
-    // 4. IF no error is returned, SHOW a confirmation Alert letting the user know a reset code has been sent
-    // 5. WHEN the user presses 'OK' on the Alert, NAVIGATE to 'ResetPassword' and pass { email: trimmedEmail } as route params
-    //    (instead of calling navigation.goBack())
-   const handleResetPassword = async () => {
-    const trimmedEmail = email.trim();
-
-    if (!trimmedEmail) {
+    if (!trimmedEmail) { // Email is required
         Alert.alert('Missing Information', 'Please enter your email address.');
         return;
     }
 
-    setLoading(true);
+    setLoading(true); // Show the loading spinner
 
     try {
-        const { error } = await supabase.auth.resetPasswordForEmail(
+        const { error } = await supabase.auth.resetPasswordForEmail( // Ask Supabase to send the reset code
             trimmedEmail
         );
 
-        if (error) {
+        if (error) { // Show the error from Supabase
             Alert.alert('Error', error.message);
             return;
         }
 
+        // Tell the user to check their email, then go to the reset screen
         Alert.alert(
             'Check Your Email',
             'If an account exists for this email, a password reset code has been sent.',
             [
                 {
                     text: 'OK',
-                    onPress: () => navigation.navigate(
+                    onPress: () => navigation.navigate( // Pass the email to ResetPassword
                         'ResetPassword',
                         { email: trimmedEmail }
                     )
@@ -78,10 +61,10 @@ export default function ForgotPasswordScreen({ navigation }) {
             ]
         );
 
-    } catch (error) {
+    } catch (error) { // Unexpected error
         Alert.alert('Error', 'Something went wrong. Please try again.');
     } finally {
-        setLoading(false);
+        setLoading(false); // Hide the spinner
     }
 };
 
@@ -90,28 +73,16 @@ export default function ForgotPasswordScreen({ navigation }) {
             style={styles.container}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
-        >
-
-            {/* SPRINT 3 (Lauren) - REQUIREMENT 12
-                PSEUDOCODE (INLINE THEME REFERENCES):
-                1. Update placeholderTextColor below to use the active theme's secondaryText color
-                2. Pass the active theme's primary color to ActivityIndicator for visibility on dark themes */}
-
+        >   
             
-            {/* SPRINT 3 (Kaitlyn) - REQUIREMENT 9.3
-                PSEUDOCODE (UPDATE OTP UI COPY):
-                1. UPDATE the description text below to mention requesting a password reset code instead of a link
-                2. UPDATE the primary CustomButton title from "Send Reset Link" to "Send Reset Code"
-                3. OPTIONAL: Add a button to navigate directly to 'ResetPassword' (passing trimmed email if typed)
-                   in case the user already received a code and wants to enter it without requesting a new email */}
-            
-            
+            {/* Title and instructions */}
             <Text style={styles.header}>Forgot Password</Text>
 
             <Text style={styles.description}>
                 Enter your email address to request a password reset code.
             </Text>
 
+            {/* Email input */}
             <Text style={styles.label}>Email</Text>
             <TextInput
                 style={styles.input}
@@ -124,6 +95,7 @@ export default function ForgotPasswordScreen({ navigation }) {
                 onChangeText={setEmail}
             />
 
+            {/* Spinner while loading, buttons otherwise */}
             {loading ? (
                 <ActivityIndicator size="large" color={theme.colors.primary} />
             ) : (
@@ -132,10 +104,11 @@ export default function ForgotPasswordScreen({ navigation }) {
                         title="Send Reset Code"
                         onPress={handleResetPassword}
                     />
+                    {/* Space between buttons */}
                     <View style={{ height: 10 }} />
                     <CustomButton
                         title="Back to Login"
-                        onPress={() => navigation.goBack()}
+                        onPress={() => navigation.goBack()} // Go back to the login screen
                     />
                 </View>
             )}
@@ -143,11 +116,7 @@ export default function ForgotPasswordScreen({ navigation }) {
     );
 }
 
-
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
-// 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
-// 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
+// Styles are built with the theme so the screen updates when it changes
 const createStyles = (theme) => StyleSheet.create({
     container: {
         flex: 1,
@@ -178,6 +147,7 @@ const createStyles = (theme) => StyleSheet.create({
         marginBottom: 6,
         marginLeft: 4
     },
+    // Email text box
     input: {
         width: '100%',
         padding: theme.spacing.md,

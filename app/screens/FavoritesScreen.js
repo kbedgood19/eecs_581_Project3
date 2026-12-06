@@ -1,8 +1,7 @@
 // File: app/screens/FavoritesScreen.js
-// Purpose: Displays 5-star favorite media items, shares favorites as a text bundle,
-//          and lets users open another user's shared favorites list in read-only mode.
-// Author: Jaydine Stiles
-// Code Template: Marie Biernacki, Gemini
+// Purpose: Shows the media items the user marked as favorites.
+// Authors: Jaydine Stiles
+// External Sources: Gemini (Code Template)
 
 import React, { useState, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
@@ -25,13 +24,13 @@ import {
 
 import { Search, Share2, Download, X } from 'lucide-react-native';
 
-// connected directly to ThemeContext so this screen stays compatible with Req 12
-import { useTheme } from '../styles/ThemeContext';
+// Connected directly to ThemeContext 
+import { useTheme } from '../styles/ThemeContext'; // Global theme
 
-import { getFavoriteMedia } from '../database/supabaseController';
-import { supabase } from '../database/supabase';
+import { getFavoriteMedia } from '../database/supabaseController'; // Loads the user's 5 star items
+import { supabase } from '../database/supabase'; // Used to get the signed in user
 
-// physical format options mapped by collection media type filter (mirrors CollectionScreen)
+// Physical format options mapped by collection media type filter (mirrors CollectionScreen)
 const FORMAT_MAP = {
     Movies: ['DVD', 'Blu-ray', '4K UHD', 'VHS'],
     Books: ['Hardcover', 'Paperback'],
@@ -39,76 +38,66 @@ const FORMAT_MAP = {
     'Video Games': ['Disc', 'Cartridge']
 };
 
-// markers used to wrap and extract the JSON payload when sharing/importing favorites
+// Markers used to wrap and extract the JSON payload when sharing/importing favorites
 const SHARE_START_MARKER = '---FAVORITES_START---';
 const SHARE_END_MARKER = '---FAVORITES_END---';
 
 export default function FavoritesScreen({ navigation }) {
-    const { theme, isDark } = useTheme();
-    const styles = createStyles(theme);
+    const { theme, isDark } = useTheme(); // Current theme and if it is dark
+    const styles = createStyles(theme); // Build styles with the current theme
 
-    // filter and sort state (mirrors CollectionScreen)
+    // Filter and sort state (mirrors CollectionScreen)
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('All');
     const [sortBy, setSortBy] = useState('title_asc');
     const [formatFilter, setFormatFilter] = useState('All');
 
-    // own favorites loaded from Supabase (Req 13.1)
+    // Own favorites loaded from Supabase 
     const [favoriteItems, setFavoriteItems] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    // shared favorites state (Req 13.3)
-    // when sharedList is null -> viewing own favorites
-    // when sharedList is { sharedBy, items } -> viewing another user's list (read-only)
+    // Shared favorites state
+    // When sharedList is null -> viewing own favorites
+    // When sharedList is { sharedBy, items } -> viewing another user's list (read-only)
     const [sharedList, setSharedList] = useState(null);
     const [isImportModalVisible, setIsImportModalVisible] = useState(false);
     const [sharedTextInput, setSharedTextInput] = useState('');
 
-    const isViewingShared = sharedList !== null;
+    const isViewingShared = sharedList !== null; // True when looking at a shared list
 
-    const filters = ['All', 'Movies', 'Music', 'Books', 'Video Games'];
+    const filters = ['All', 'Movies', 'Music', 'Books', 'Video Games']; // Media type filters
 
-    const formatOptions = activeFilter !== 'All'
+    const formatOptions = activeFilter !== 'All' // Format options only show when a media type is selected
         ? ['All', ...(FORMAT_MAP[activeFilter] || []), 'Unspecified']
         : [];
 
-    // reset format filter when switching media types
+    // Reset format filter when switching media types
     const handleFilterChange = (filter) => {
         setActiveFilter(filter);
         setFormatFilter('All');
     };
 
-    // =========================================================================
-    // SPRINT 3 (Jaydine) - REQUIREMENT 13 (13.1: LOAD 5-STAR FAVORITES)
-    // PSEUDOCODE:
-    // 1. Inside loadFavorites(), only run when NOT viewing a shared list (isViewingShared === false)
-    // 2. Call supabase.auth.getUser() to get the logged-in user
-    //    - IF userError or no user: set favoriteItems to [] and return
-    // 3. Call getFavoriteMedia(user.id, searchQuery, activeFilter, sortBy, formatFilter)
-    // 4. IF isActive is true, call setFavoriteItems(data)
-    // 5. Wrap in try/catch/finally so setIsLoading(false) always runs when isActive is true
-    // =========================================================================
-    useFocusEffect(
+    useFocusEffect( // Reload favorites every time the screen opens or a filter changes
         useCallback(() => {
-            if (isViewingShared) {
+            if (isViewingShared) { // Shared lists are already loaded, no need to fetch
                 setIsLoading(false);
                 return;
             }
 
-            let isActive = true;
+            let isActive = true; // Track if the request is still active
 
             async function loadFavorites() {
                 setIsLoading(true);
                 try {
                     const { data: { user }, error: userError } = await supabase.auth.getUser();
 
-                    if (userError || !user) {
+                    if (userError || !user) { // User not found or not signed in, show empty list
                         if (isActive) setFavoriteItems([]);
                         return;
                     }
 
                     const data = await getFavoriteMedia(user.id, searchQuery, activeFilter, sortBy, formatFilter);
-                    if (isActive) setFavoriteItems(data); // update only if this request is still active
+                    if (isActive) setFavoriteItems(data); // Update only if this request is still active
                 } catch (error) {
                     console.error('Failed to fetch favorites:', error);
                 } finally {
@@ -118,49 +107,18 @@ export default function FavoritesScreen({ navigation }) {
                 }
             }
 
-            const delaySearch = setTimeout(() => {
+            const delaySearch = setTimeout(() => { // Debounce search/filter changes to avoid too many requests, wait 300ms
                 loadFavorites();
             }, 300);
 
-            return () => {
+            return () => { // Cancel the pending search when something changes
                 clearTimeout(delaySearch);
                 isActive = false;
             };
         }, [searchQuery, activeFilter, sortBy, formatFilter, isViewingShared])
     );
 
-    // =========================================================================
-    // SPRINT 3 (Jaydine) - REQUIREMENT 13 (13.2: SHARE FAVORITES LIST)
-    // PSEUDOCODE:
-    // 1. Get the current logged-in user via supabase.auth.getUser()
-    //    - IF no user, show Alert and return
-    // 2. Fetch ALL of the user's 5-star items with getFavoriteMedia(user.id)
-    //    (pass no filters so the full Favorites list is shared, not just filtered items)
-    // 3. IF the returned list is empty:
-    //    - Show Alert: "No Favorites Yet", "Rate an item 5 stars before sharing."
-    //    - return early
-    // 4. Build a sanitized payload object containing ONLY 5-star favorite data
-    //    (do NOT include user_id or non-favorite items):
-    //    const payload = {
-    //        sharedBy: user.email || 'A Media Catalog User',
-    //        items: allFavorites.map(item => ({
-    //            id: item.id,
-    //            title: item.title,
-    //            type_name: item.type_name,
-    //            format_name: item.format_name,
-    //            genre: item.genre,
-    //            releaseYear: item.releaseYear,
-    //            rating: item.rating,
-    //            // only include hosted image URLs (local file:// paths will not load on another phone)
-    //            photo_uri: item.photo_uri?.startsWith('http') ? item.photo_uri : null
-    //        }))
-    //    };
-    // 5. Build the shareable string wrapping JSON.stringify(payload) between
-    //    SHARE_START_MARKER and SHARE_END_MARKER:
-    //    const message = `Check out my Media Catalog Favorites!\n${SHARE_START_MARKER}\n${JSON.stringify(payload)}\n${SHARE_END_MARKER}`;
-    // 6. Call await Share.share({ message }) inside try/catch
-    // =========================================================================
-    const handleShareFavorites = async () => {
+    const handleShareFavorites = async () => { // Share the user's favorite items as a message 
         try {
             const { data: { user }, error: userError } = await supabase.auth.getUser();
 
@@ -169,14 +127,14 @@ export default function FavoritesScreen({ navigation }) {
                 return;
             }
 
-            const allFavorites = await getFavoriteMedia(user.id); // share the full list, even when filters are active
+            const allFavorites = await getFavoriteMedia(user.id); // Share the full list, even when filters are active
 
             if (allFavorites.length === 0) {
                 Alert.alert('No Favorites Yet', 'Rate an item 5 stars before sharing.');
                 return;
             }
 
-            const payload = {
+            const payload = { // Payload for sharing favorites
                 sharedBy: user.email || 'A Media Catalog User',
                 items: allFavorites.map(item => ({
                     id: item.id,
@@ -186,7 +144,7 @@ export default function FavoritesScreen({ navigation }) {
                     genre: item.genre,
                     releaseYear: item.releaseYear,
                     rating: item.rating,
-                    photo_uri: /^https?:\/\//i.test(item.photo_uri ?? '') ? item.photo_uri : null
+                    photo_uri: /^https?:\/\//i.test(item.photo_uri ?? '') ? item.photo_uri : null // Validate photo URI
                 }))
             };
 
@@ -197,48 +155,27 @@ export default function FavoritesScreen({ navigation }) {
                 SHARE_END_MARKER
             ].join('\n');
 
-            await Share.share({ message }); // open the phone's share menu
+            await Share.share({ message }); // Open the phone's share menu
         } catch (error) {
             console.error('Failed to share favorites:', error);
             Alert.alert('Share Failed', 'Could not share your favorites. Please try again.');
         }
     };
 
-    // =========================================================================
-    // SPRINT 3 (Jaydine) - REQUIREMENT 13 (13.3: OPEN SHARED FAVORITES LIST)
-    // PSEUDOCODE:
-    // 1. Trim sharedTextInput. IF empty, show Alert and return
-    // 2. Extract the JSON string:
-    //    - Check if text includes SHARE_START_MARKER and SHARE_END_MARKER
-    //    - IF yes: slice the substring between the two markers and trim it
-    //    - ELSE: use the trimmed text directly (allows pasting raw JSON too)
-    // 3. Inside try/catch, run JSON.parse(jsonString)
-    // 4. Validate that parsed && Array.isArray(parsed.items)
-    //    - Keep only items rated 5 stars (item.rating >= 5) as an extra safety check
-    //    - IF invalid format, throw an error or show an Alert
-    // 5. Save the parsed list into state:
-    //    setSharedList({
-    //        sharedBy: parsed.sharedBy || 'Another User',
-    //        items: validItems
-    //    });
-    // 6. Reset filters (searchQuery -> '', activeFilter -> 'All', formatFilter -> 'All')
-    // 7. Clear sharedTextInput ('') and close modal (setIsImportModalVisible(false))
-    // 8. In catch: show Alert("Invalid Shared List", "Please paste the full shared favorites message.")
-    // =========================================================================
-    const handleOpenSharedList = () => {
+    const handleOpenSharedList = () => { // Parse the shared favorites message pasted into the modal and display it read-only
         const text = sharedTextInput.trim();
 
-        if (!text) {
+        if (!text) { // No text to parse
             Alert.alert('No Shared List', 'Paste a shared favorites message first.');
             return;
         }
 
         try {
-            let jsonString = text; // allow raw json as well as the full share message
+            let jsonString = text; // Allow raw json as well as the full share message
             const start = text.indexOf(`${SHARE_START_MARKER}\n`);
             const end = text.lastIndexOf(`\n${SHARE_END_MARKER}`);
 
-            if (start !== -1 && end > start) {
+            if (start !== -1 && end > start) { // Extract JSON string from full share message
                 jsonString = text.slice(start + SHARE_START_MARKER.length + 1, end).trim();
             }
 
@@ -248,11 +185,11 @@ export default function FavoritesScreen({ navigation }) {
                 throw new Error('missing items');
             }
 
-            const validItems = parsed.items
+            const validItems = parsed.items // Validate and transform shared items
                 .filter(item => item && item.rating === 5 &&
                     typeof item.title === 'string' && item.title.trim())
                 .map((item, index) => ({
-                    id: `shared-${index}`, // give each read-only card its own list key
+                    id: `shared-${index}`, // Give each read-only card its own list key
                     title: item.title.trim(),
                     type_name: typeof item.type_name === 'string' ? item.type_name : '',
                     format_name: typeof item.format_name === 'string' ? item.format_name : '',
@@ -262,32 +199,33 @@ export default function FavoritesScreen({ navigation }) {
                     photo_uri: typeof item.photo_uri === 'string' && /^https?:\/\//i.test(item.photo_uri)
                         ? item.photo_uri
                         : null,
-                    sourceId: Number.isFinite(item.id) ? item.id : 0
+                    sourceId: Number.isFinite(item.id) ? item.id : 0 // Original id, used to sort by date added
                 }));
 
             if (validItems.length === 0) {
                 throw new Error('no valid five-star items');
             }
 
-            setSharedList({
+            setSharedList({ // Set the shared list state
                 sharedBy: typeof parsed.sharedBy === 'string' && parsed.sharedBy.trim()
                     ? parsed.sharedBy.trim()
                     : 'Another User',
                 items: validItems
             });
 
+            // Reset filters and search
             setSearchQuery('');
             setActiveFilter('All');
             setFormatFilter('All');
             setSortBy('title_asc');
             setSharedTextInput('');
             setIsImportModalVisible(false);
-        } catch {
+        } catch { // Text was not a valid shared list
             Alert.alert('Invalid Shared List', 'Please paste the full shared favorites message.');
         }
     };
 
-    // return from read-only shared view back to the user's own favorites
+    // Return from read-only shared view back to the user's own favorites
     const handleExitSharedList = () => {
         setSharedList(null);
         setSearchQuery('');
@@ -296,34 +234,20 @@ export default function FavoritesScreen({ navigation }) {
         setSortBy('title_asc');
     };
 
-    // =========================================================================
-    // SPRINT 3 (Jaydine) - REQUIREMENT 13 (13.3: FILTER/SORT SHARED ITEMS)
-    // PSEUDOCODE:
-    // 1. IF isViewingShared is false, return favoriteItems directly
-    // 2. ELSE start with a shallow copy: let results = [...sharedList.items]
-    // 3. Apply the same filter/sort rules as getMediaCatalog():
-    //    - searchQuery: match item.title case-insensitively
-    //    - activeFilter !== 'All': map 'Movies'->'Movie', 'Books'->'Book',
-    //      'Video Games'->'VideoGame' and match item.type_name
-    //    - formatFilter !== 'All': match item.format_name case-insensitively
-    //    - sortBy: 'title_asc' (localeCompare), 'date_added' (b.id - a.id),
-    //      or 'rating_desc' ((b.rating ?? -1) - (a.rating ?? -1))
-    // 4. Return results
-    // =========================================================================
-    const getDisplayedItems = () => {
+    const getDisplayedItems = () => { // Get the items to display in the current view
         if (!isViewingShared) {
             return favoriteItems;
         }
 
-        let results = [...sharedList.items]; // sort a copy so the imported list stays unchanged
+        let results = [...sharedList.items]; // Sort a copy so the imported list stays unchanged
         const query = searchQuery.trim().toLowerCase();
 
-        if (query) {
+        if (query) { // Search by title
             results = results.filter(item => item.title.toLowerCase().includes(query));
         }
 
-        if (activeFilter !== 'All') {
-            const typeNames = {
+        if (activeFilter !== 'All') { // Filter by media type
+            const typeNames = { // Filter names that differ from the saved type names
                 Movies: 'Movie',
                 Books: 'Book',
                 'Video Games': 'VideoGame'
@@ -332,16 +256,17 @@ export default function FavoritesScreen({ navigation }) {
             results = results.filter(item => item.type_name === typeName);
         }
 
-        if (formatFilter !== 'All') {
+        if (formatFilter !== 'All') { // Filter by format
             results = results.filter(item =>
                 item.format_name.toLowerCase() === formatFilter.toLowerCase()
             );
         }
 
+        // Sort the results
         if (sortBy === 'title_asc') {
             results.sort((a, b) => a.title.localeCompare(b.title));
         } else if (sortBy === 'date_added') {
-            results.sort((a, b) => b.sourceId - a.sourceId);
+            results.sort((a, b) => b.sourceId - a.sourceId); // Newest first
         } else if (sortBy === 'rating_desc') {
             results.sort((a, b) => b.rating - a.rating);
         }
@@ -349,16 +274,15 @@ export default function FavoritesScreen({ navigation }) {
         return results;
     };
 
-    const displayedItems = getDisplayedItems();
+    const displayedItems = getDisplayedItems(); // Get the items to display
 
     // UI for a single media item card (mirrors CollectionScreen exactly)
     const renderMediaCard = ({ item }) => (
         <TouchableOpacity
             style={styles.card}
             onPress={() => {
-                // SPRINT 3 - REQUIREMENT 13
-                // own favorites open EditMedia (just like CollectionScreen)
-                // shared favorites stay read-only so the recipient cannot edit another user's item
+                // Own favorites open EditMedia (just like CollectionScreen)
+                // Shared favorites stay read-only so the recipient cannot edit another user's item
                 if (isViewingShared) {
                     Alert.alert(
                         item.title,
@@ -378,6 +302,7 @@ export default function FavoritesScreen({ navigation }) {
             }}
         >
             <View style={styles.cardRow}>
+                {/* Item photo, or a placeholder if it has none */}
                 {item.photo_uri ? (
                     <Image
                         source={{ uri: item.photo_uri }}
@@ -395,6 +320,7 @@ export default function FavoritesScreen({ navigation }) {
                     <Text style={styles.cardTitle}>{item.title}</Text>
 
                     <View style={styles.cardMeta}>
+                        {/* Type, genre, year and rating in one line */}
                         <Text style={styles.cardTypeText}>{item.type_name}</Text>
 
                         {item.genre && (
@@ -444,7 +370,7 @@ export default function FavoritesScreen({ navigation }) {
                 backgroundColor={theme.colors.statusBar || theme.colors.background}
             />
 
-            {/* SPRINT 3 - REQUIREMENT 13: SHARE / VIEW SHARED CONTROLS */}
+            {/* Top bar: banner for shared lists, share and import buttons for own favorites */}
             {isViewingShared ? (
                 <View style={styles.sharedBanner}>
                     <View style={styles.sharedBannerInfo}>
@@ -605,7 +531,7 @@ export default function FavoritesScreen({ navigation }) {
                 />
             )}
 
-            {/* SPRINT 3 - REQUIREMENT 13 (13.3: PASTE SHARED LIST MODAL) */}
+            {/* Popup to paste a shared favorites message */}
             <Modal
                 visible={isImportModalVisible}
                 transparent
@@ -671,7 +597,7 @@ const createStyles = (theme) => StyleSheet.create({
         flex: 1,
         backgroundColor: theme.colors.background,
     },
-    // SPRINT 3 - REQUIREMENT 13: action bar & shared banner styles
+    // Share and import buttons
     actionBar: {
         flexDirection: 'row',
         gap: 10,
@@ -712,6 +638,7 @@ const createStyles = (theme) => StyleSheet.create({
         fontSize: 13,
         fontWeight: '600',
     },
+    // Banner shown when viewing a shared list
     sharedBanner: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -897,12 +824,12 @@ const createStyles = (theme) => StyleSheet.create({
     cardRating: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#D99A00',
+        color: '#D99A00', // Gold so the rating stands out
     },
-    // SPRINT 3 - REQUIREMENT 13: modal styles
+    // Shared list popup
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: 'rgba(0, 0, 0, 0.5)', // Darkens the screen behind the popup
         justifyContent: 'center',
         padding: 20,
     },

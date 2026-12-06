@@ -1,6 +1,7 @@
 // File: app/screens/AccountScreen.js
-// Purpose: User profile and app settings (including theme selection).
-// Author: Lauren Lee, Marie Biernacki
+// Purpose: Shows the user's account info and settings.
+// Authors: Marie Biernacki, Lauren Lee
+// External Sources: Gemini (Code Template)
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -22,13 +23,13 @@ import {
     industrialTheme,
 } from '../styles/theme';
 
-// SPRINT 3 (Marie): import statements for themes, getting user information
-import { useTheme } from '../styles/ThemeContext';
+// Import statements for themes, getting user information
+import { useTheme } from '../styles/ThemeContext'; // Global theme state
 import CustomButton from '../components/CustomButton';
-import { supabase } from '../database/supabase';
+import { supabase } from '../database/supabase'; // Used to get the user and signout
 
 
-
+// Themes the user can pick from, each with 3 colors shown as preview circles
 const THEME_OPTIONS = [
     {
         id: 'light',
@@ -84,21 +85,21 @@ const THEME_OPTIONS = [
 
 export default function AccountScreen({ navigation }) {
     
-    // SPRINT 3 (Marie): read saved global theme name and updater from ThemeContext
+    // Read saved global theme name and updater from ThemeContext
     const { themeName: activeThemeName, setThemeName } = useTheme();
 
-    // SPRINT 3 (Marie): local preview state lets users inspect a theme before applying globally
+    // Local preview state lets users inspect a theme before applying globally
     const [previewThemeName, setPreviewThemeName] = useState(activeThemeName);
     const [userEmail, setUserEmail] = useState('Loading...');
 
-    // keep preview state synced if global theme changes elsewhere
+    // Keep preview state synced if global theme changes elsewhere
     useEffect(() => {
         setPreviewThemeName(activeThemeName);
     }, [activeThemeName]);
 
-    // SPRINT 3 (Marie): fetch currently signed-in user's email from Supabase on mount
+    // Fetch currently signed-in user's email from Supabase on mount
     useEffect(() => {
-        let isActive = true;
+        let isActive = true; // Avoids updating state after the screen closes
 
         async function loadUserProfile() {
             try {
@@ -120,19 +121,19 @@ export default function AccountScreen({ navigation }) {
         loadUserProfile();
 
         return () => {
-            isActive = false;
+            isActive = false; // Screen closed
         };
     }, []);
 
-    // SPRINT 3 (Marie): derive live preview theme tokens and status flags
-    const previewTheme = getTheme(previewThemeName);
-    const isPreviewDark = previewThemeName === 'dark' || previewThemeName === 'industrial';
-    const hasUnsavedChange = previewThemeName !== activeThemeName;
+    // Derive live preview theme tokens and status flags
+    const previewTheme = getTheme(previewThemeName); // Colors of the previewed theme
+    const isPreviewDark = previewThemeName === 'dark' || previewThemeName === 'industrial'; // Dark themes need light status bar text
+    const hasUnsavedChange = previewThemeName !== activeThemeName; // True if the preview is not applied yet
     const selectedOption = THEME_OPTIONS.find((opt) => opt.id === previewThemeName);
     
-    const styles = createStyles(previewTheme);
+    const styles = createStyles(previewTheme); // Screen uses the previewed theme
 
-    // SPRINT 3 (Marie): sign out of Supabase (App.js auth listener handles navigating back to Login)
+    // Sign out of Supabase (App.js auth listener handles navigating back to Login)
     const handleSignOut = async () => {
         const { error } = await supabase.auth.signOut();
         if (error) {
@@ -140,12 +141,12 @@ export default function AccountScreen({ navigation }) {
         }
     };
 
-    // SPRINT 3 (Marie): preview theme locally on AccountScreen without changing other screens yet
+    // Preview theme locally on AccountScreen without changing other screens yet
     const handlePreviewTheme = (selectedThemeId) => {
         setPreviewThemeName(selectedThemeId);
     };
 
-    // SPRINT 3 (Marie): commit the previewed theme globally across the entire app
+    // Commit the previewed theme globally across the entire app
     const handleApplyTheme = async () => {
         if (!hasUnsavedChange) return;
 
@@ -158,7 +159,7 @@ export default function AccountScreen({ navigation }) {
 
     return (
         <ScrollView style={styles.container}>
-            {/* SPRINT 3 (Marie): status bar updates live with the previewed theme */}
+            {/* Status bar updates live with the previewed theme */}
             <StatusBar
                 barStyle={isPreviewDark ? 'light-content' : 'dark-content'}
                 backgroundColor={previewTheme.colors.statusBar}
@@ -212,7 +213,7 @@ export default function AccountScreen({ navigation }) {
                             onPress={() => handlePreviewTheme(option.id)}
                             activeOpacity={0.8}
                         >
-                            {/* SPRINT 3 (Marie): Theme name and description */}
+                            {/* Theme name and description */}
                             <View style={styles.themeInfo}>
                                 <Text style={styles.themeName}>
                                     {option.name}
@@ -245,7 +246,7 @@ export default function AccountScreen({ navigation }) {
                     );
                 })}
             
-            {/* SPRINT 3 (Marie): apply button commits previewed theme to ThemeContext */}
+            {/* Apply button commits previewed theme to ThemeContext */}
                 <View style={styles.applyButtonContainer}>
                     <CustomButton
                         title={
@@ -259,7 +260,7 @@ export default function AccountScreen({ navigation }) {
                 </View>
             </View>
 
-            {/* SPRINT 3 (Marie): Log Out Button updates with preview*/}
+            {/* Log Out Button updates with preview*/}
             <View style={styles.logoutContainer}>
                 <CustomButton
                     title="Log Out"
@@ -271,7 +272,7 @@ export default function AccountScreen({ navigation }) {
     );
 }
 
-/* ================= STYLES ================= */
+// Styles are built with the theme so the screen updates when it changes
 const createStyles = (theme) => StyleSheet.create({
     container: {
         flex: 1,
@@ -385,7 +386,7 @@ const createStyles = (theme) => StyleSheet.create({
         color: theme.colors.primary,
     },
 
-    // SPRINT 3 (Marie): live preview card styles for requirement 12.3
+    // Live preview card styles 
     previewCard: {
         backgroundColor: theme.colors.background,
         borderRadius: theme.radius.md,
