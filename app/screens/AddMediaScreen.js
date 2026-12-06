@@ -1,7 +1,8 @@
 // File: app/screens/AddMediaScreen.js
-// Purpose: Valid destination target for adding media with manual entry form and dynamic subtypes.
+// Purpose: Provides the form for adding media items, including photos, ratings, reviews, and media-specific details.
+// Authors: Sabelli Antebi Delmas, Ximena Bustos, Greeshma Kunduri, Lauren Lee, Jaydine Stiles
+// External Sources: Gemini (Code Template)
 
-// SPRINT 2 TODO (Jaydine): Import the Expo image picker and file system libraries
 import * as ImagePicker from 'expo-image-picker'; //open the photo library
 import { File, Paths } from 'expo-file-system'; //save photos on the phone
 
@@ -11,7 +12,7 @@ import { File, Paths } from 'expo-file-system'; //save photos on the phone
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, Alert, ScrollView, TouchableOpacity, Image } from 'react-native';
 
-// SPRINT 2 TODO (Ximena): Import checkDuplicateMedia from '../database/supabaseController'
+
 import { addMediaItem, checkDuplicateMedia } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
 
@@ -29,7 +30,6 @@ const GENRE_MAP = {
     VideoGame: ['Action', 'RPG', 'Shooter', 'Strategy', 'Sports', 'Puzzle', 'Platformer']
 };
 
-// FORMAT INTEGRATION
 // physical format options mapped by media type
 const FORMAT_MAP = {
     Movie: ['DVD', 'Blu-ray', '4K UHD', 'VHS'],
@@ -38,7 +38,7 @@ const FORMAT_MAP = {
     VideoGame: ['Disc', 'Cartridge']
 };
 
-const STAR_COLOR = '#F5B400'; //gold color for the stars -sa
+const STAR_COLOR = '#F5B400'; //gold color for the stars
 
 export default function AddMediaScreen({ navigation }) {
     // Main fields
@@ -48,9 +48,9 @@ export default function AddMediaScreen({ navigation }) {
     const [format, setFormat] = useState('');
     const [releaseYear, setReleaseYear] = useState('');
 
-    // SPRINT 2 TODO (Sabelli): Declare a state variable for 'rating' (default to null (NOT 0)).
+    
     const [rating, setRating] = useState(null); //1 to 5 stars, null means no rating yet
-    // SPRINT 2 TODO (Sabelli): Declare a state variable for 'review' (default to an empty string '')
+    
     const [review, setReview] = useState(''); //written review
     
     // Subtype fields
@@ -59,17 +59,10 @@ export default function AddMediaScreen({ navigation }) {
     const [artist, setArtist] = useState('');
     const [developer, setDeveloper] = useState('');
 
-    // SPRINT 2 TODO (Jaydine): Declare a state variable to store the selected photo's URI.
+    
     const [photoUri, setPhotoUri] = useState(null); //store the selected photo's location
 
-    // SPRINT 2 TODO (Jaydine): Create an asynchronous function to handle image selection:
-    // 1. Request media library permissions from the user.
-    // 2. Open the device's image library.
-    // 3. IF the user selects an image (doesn't cancel):
-    //    a. Extract the file name from the temporary image URI.
-    //    b. Define a permanent path using the app's document directory + file name.
-    //    c. Copy the file from the temporary URI to the new permanent path.
-    //    d. Update your photo URI state variable with this permanent path.
+    
     const pickPhoto = async () => {
         try {
             const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(); //request photo access
@@ -131,26 +124,7 @@ export default function AddMediaScreen({ navigation }) {
                 Alert.alert('Authentication Error', 'You must be logged in to save media.');
                 return;
             }
-            // SPRINT 2 TODO (Ximena): Rewrite the save flow below to handle duplicate checking.
-            // Note: 'photoUri', 'rating', and 'review' state variables will be added by Jaydine and Sabelli.
-            // You MUST include them in your addMediaItem calls!
-            // Argument order: (title, mediaType, genre, releaseYear, subtypeData, userId, photoUri, rating, review, copyNumber)
-            
-            // 1. Await checkDuplicateMedia(user.id, title.trim(), mediaType).
-
-            // 2. IF a duplicate is found:
-            //   a. Trigger Alert.alert("Duplicate Found", "This item already exists in your collection.")
-            //   b. Add "Cancel" button (aborts save)
-            //   c. Add "Add Anyway" button. Inside its onPress:
-            //      - Calculate new copy number (duplicate.copy_number + 1).
-            //      - Await addMediaItem(title.trim(), mediaType, genre, yearInt, subtypeData, user.id, photoUri, rating, review, newCopyNumber)
-            //      - Navigate goBack().
-
-            // 3. ELSE (no duplicate):
-            //      - Await addMediaItem(title.trim(), mediaType, genre, yearInt, subtypeData, user.id, photoUri, rating, review, 1)
-            //      - Show success alert and navigate goBack().
-
-            // SPRINT 2 TODO (Ximena): Remove the below code inside this try block once the above has been implemented.
+        
 
             // Checks wheher this item already exists in the user's collection
             const duplicate = await checkDuplicateMedia(
@@ -219,9 +193,7 @@ export default function AddMediaScreen({ navigation }) {
         <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
             <Text style={styles.header}>Add New Media</Text>
 
-            {/* SPRINT 2 TODO (Jaydine): Add a touchable UI element here to trigger the image picker function. */}
-            {/* IF the photo URI state has a value: render the Image component using that URI. */}
-            {/* ELSE: render a placeholder square or camera icon. */}
+
 
             <TouchableOpacity
                 style={styles.photoPicker}
@@ -300,7 +272,7 @@ export default function AddMediaScreen({ navigation }) {
                 )}
             </View>
 
-            {/* FORMAT INTEGRATION */}
+        
             <Text style={styles.label}>Format</Text>
             <View style={styles.chipContainer}>
                 {mediaType ? (
@@ -387,11 +359,7 @@ export default function AddMediaScreen({ navigation }) {
                 </>
             )}
 
-            {/* SPRINT 2 TODO (Sabelli): Build a touchable Star Rating UI component here (1 to 5 stars). */}
-            {/* Bind it to your 'rating' state variable. */}
             
-            {/* SPRINT 2 TODO (Sabelli): Build a multiline <TextInput> below the stars for the written review. */}
-            {/* Bind it to your 'review' state variable. */}
 
             <Text style={styles.label}>Rating</Text>
             <View style={styles.starRow}>
@@ -529,6 +497,6 @@ const styles = StyleSheet.create({
         minHeight: 100, //taller box for longer reviews
     },
     buttonGroup: {
-        marginTop: 10   ``
+        marginTop: 10   
     }
 });
