@@ -1,13 +1,12 @@
 // File: app/screens/HomeScreen.js
-// Purpose: Foundational home screen that displays the app title and functional navigation buttons.
-// Author: Lauren Lee, Marie Biernacki
-
-// Code Template: Gemini
+// Purpose: Main screen with media stats, search, quick actions, and recently added items.
+// Authors: Kaitlyn Bedgood, Lauren Lee, Jaydine Stiles
+// External Sources: Gemini (Code Template)
 
 // Import React and useState for managing the search input.
 import React, { useState, useCallback } from "react";
-import { useFocusEffect } from "@react-navigation/native";
-import CustomButton from "../components/CustomButton";
+import { useFocusEffect } from "@react-navigation/native"; // Runs code every time the screen opens
+import CustomButton from "../components/CustomButton"; // Reusable button
 
 // Import React Native components.
 import {
@@ -27,25 +26,25 @@ import {
   Heart,
   Clock,
   Search,
-  User, // SPRINT 3 (Marie): added User icon for Account screen navigation
+  User, // User icon for Account screen navigation
 } from "lucide-react-native";
 
-// SPRINT 3 (Marie): connect to global theme context for requirement 12
+// Global theme and Supabase connection
 import { useTheme } from "../styles/ThemeContext";
-import { supabase } from "../database/supabase";
+import { supabase } from "../database/supabase"; // Used to get the signed in user and log out
 
 
-// SUPABASE INTEGRATION
+// Loads the user's media items from Supabase
 import { getMediaCatalog } from "../database/supabaseController";
 
 export default function HomeScreen({
-  navigation, // Marie: Added for connecting the different screens
+  navigation, 
   // Data passed from the parent component or database.
   totalItems = 0,
   recentItems = [],
   favoriteItems = [],
 
-  // SPRINT 3 (Marie): Navigation callbacks for moving to other screens.
+  // Navigation callbacks for moving to other screens.
   onNavigateCollection = () => {},
   onNavigateAdd = () => {},
   onNavigateFavorites = () => {},
@@ -55,7 +54,7 @@ export default function HomeScreen({
   onSearch = () => {},
 }) {
 
-  // SPRINT 3 (Marie): pull active theme, dark flag from ThemeContext
+  // Get the active theme and if it is dark
   const { theme, isDark } = useTheme();
 
   // Generate styles using the selected theme colors.
@@ -64,17 +63,18 @@ export default function HomeScreen({
   // Store the text entered into the search bar.
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Marie: SUPABASE INTEGRATION
+  // All media items loaded from Supabase
   const [catalogItems, setCatalogItems] = useState([]);
 
+  // Reload the dashboard data every time the screen opens
   useFocusEffect(
     useCallback(() => {
-      let isActive = true;
+      let isActive = true; // Avoids updating state after the screen closes
 
       async function loadDashboardData() {
         try {
           const { data: { user }, error } = await supabase.auth.getUser();
-          if (error || !user) return;
+          if (error || !user) return; // No signed in user
 
           // fetch items ordered newest first for the recently added section
           const items = await getMediaCatalog(user.id, '', 'All', 'date_added');
@@ -89,27 +89,22 @@ export default function HomeScreen({
       loadDashboardData();
 
       return () => {
-        isActive = false;
+        isActive = false; // Screen closed
       };
     }, [])
   );
 
-  // Marie: SUPABASE INTEGRATION
-  const displayTotal = catalogItems.length;
-  const displayRecent = catalogItems.slice(0, 3);
+  // Values shown on the dashboard
+  const displayTotal = catalogItems.length; // Total number of items
+  const displayRecent = catalogItems.slice(0, 3); // 3 newest items
   
-
-  // SPRINT 3 (Jaydine) - REQUIREMENT 13
-  // PSEUDOCODE (FAVORITES COUNT):
-  // Filter catalogItems for items where item.rating !== null && item.rating >= 5
-  // Store the length in displayFavoritesCount
-  const displayFavoritesCount = catalogItems.filter(item => item.rating === 5).length;
+  const displayFavoritesCount = catalogItems.filter(item => item.rating === 5).length; // Favorites are items rated 5 stars
 
   // Sign the current user out of Supabase.
   const handleLogout = async () => {
   const { error } = await supabase.auth.signOut();
 
-  if (error) {
+  if (error) { // Show the error in the console if logout fails
       console.error("Logout failed:", error.message);
   }
 };
@@ -117,10 +112,10 @@ export default function HomeScreen({
   // Handle search submission.
   // Remove unnecessary spaces and only search when the input is not empty.
   const handleSearch = () => {
-    const query = searchQuery.trim();
+    const query = searchQuery.trim(); // Remove extra spaces
 
     if (query.length > 0) {
-      // Marie: passing query to collection screen
+      // Send the search text to the Collection Screen
       navigation.navigate('Collection', {initialQuery: query});
     }
   };
@@ -160,7 +155,7 @@ export default function HomeScreen({
   return (
     <View style={styles.container}>
 
-      {/* SPRINT 3 (Marie): status bar follows global ThemeContext */}
+      {/* Status bar follows the global theme */}
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.colors.statusBar}
@@ -185,7 +180,7 @@ export default function HomeScreen({
             </Text>
           </View>
 
-          {/* SPRINT 3 (Marie): account navigation button */}
+          {/* Button that opens the Account screen */}
           <View style={styles.themeToggle}>
             <TouchableOpacity
               style={styles.accountButton}
@@ -222,7 +217,7 @@ export default function HomeScreen({
           </View>
 
           <View style={styles.summaryInfo}>
-            {/* Marie: changed to displayTotal*/}
+            {/* Total number of items */}
             <Text style={styles.summaryNumber}>
               {displayTotal}
             </Text>
@@ -297,12 +292,6 @@ export default function HomeScreen({
           onPress={() => navigation.navigate('AddMedia')}
         />
 
-
-        {/* SPRINT 3 (Jaydine) - REQUIREMENT 13
-            PSEUDOCODE (FAVORITES NAVIGATION):
-            1. Update description below to use displayFavoritesCount instead of favoriteItems.length
-            2. Replace onPress={onNavigateFavorites} with () => navigation.navigate('Favorites') */}
-
         {/* Navigate to the user's favorite media. */}
         <ActionCard
           title="Favorites"
@@ -323,7 +312,7 @@ export default function HomeScreen({
             Recently Added
           </Text>
 
-          {/* Marie: SUPABASE INTEGRATION */}
+          {/* View All only shows when there are recent items */}
           {displayRecent.length > 0 && (
             <TouchableOpacity
               onPress={() => navigation.navigate('Collection')}
@@ -336,9 +325,10 @@ export default function HomeScreen({
           )}
         </View>
 
-        {/* Marie: SUPABASE INTEGRATION */}
+        {/* Recent items, or an empty message if there are none */}
         {displayRecent.length > 0 ? (
           displayRecent.map((item) => (
+            // Tapping a recent item opens it in EditMedia
             <TouchableOpacity
               key={item.id}
               style={styles.recentCard}
@@ -357,6 +347,7 @@ export default function HomeScreen({
                   {item.title}
                 </Text>
 
+                {/* Type and format of the item */}
                 <Text style={styles.actionDescription}>
                   {item.type_name || "Media"}
                   {" · "}
@@ -387,7 +378,7 @@ export default function HomeScreen({
         </Text>
         {/* ================= LOGOUT ================= */}
         <View style={{ marginTop: 20 }}>
-           <CustomButton title="Log Out" onPress={handleLogout} />
+          <CustomButton title="Log Out" onPress={handleLogout} />
         </View>
 
       </ScrollView>
@@ -425,19 +416,21 @@ const createStyles = (theme) =>
       marginBottom: 40,
     },
 
+    // App name in the header.
     appName: {
       fontSize: 22,
       fontWeight: "bold",
       color: theme.colors.text,
     },
 
+    // Text below the app name.
     subtitle: {
       fontSize: 13,
       color: theme.colors.secondaryText,
       marginTop: 5,
     },
 
-    // SPRINT 3 (Marie): rounded icon button for navigating to AccountScreen
+    // Rounded icon button for navigating to AccountScreen
     accountButton: {
       width: 38,
       height: 38,
@@ -454,6 +447,7 @@ const createStyles = (theme) =>
       marginBottom: 30,
     },
 
+    // Big welcome title.
     welcomeTitle: {
       fontSize: 32,
       fontWeight: "bold",
@@ -495,6 +489,7 @@ const createStyles = (theme) =>
       marginLeft: 18,
     },
 
+    // Total items number.
     summaryNumber: {
       fontSize: 27,
       fontWeight: "bold",
@@ -576,6 +571,7 @@ const createStyles = (theme) =>
       marginLeft: 15,
     },
 
+    // Action and recent item title.
     actionTitle: {
       fontSize: 16,
       fontWeight: "600",
@@ -604,6 +600,7 @@ const createStyles = (theme) =>
       marginTop: 20,
     },
 
+    // View All link.
     viewAll: {
       color: theme.colors.primary,
       fontWeight: "600",
@@ -643,6 +640,7 @@ const createStyles = (theme) =>
       borderColor: theme.colors.border,
     },
 
+    // Empty state message.
     emptyText: {
       fontSize: 14,
       fontWeight: "600",
