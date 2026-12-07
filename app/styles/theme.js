@@ -1,8 +1,9 @@
 // File: app/styles/theme.js
-// Purpose: File that defines the light, dark, and custom themes.
-// Author: Lauren Lee
+// Purpose: Defines light, dark, and custom application color palettes, spacing, radii, typography, and theme lookup helper.
+// Authors: Lauren Lee, Greeshma Kunduri
 // External Sources: Gemini (Code Template)
 
+// Default light theme palette and shared layout tokens
 export const lightTheme = {
   colors: {
     background: "#F7F8FC",
@@ -43,6 +44,7 @@ export const lightTheme = {
   },
 };
 
+// Default dark theme palette inheriting shared layout tokens
 export const darkTheme = {
   colors: {
     background: "#151821",
@@ -65,9 +67,7 @@ export const darkTheme = {
   typography: lightTheme.typography,
 };
 
-export const getTheme = (isDarkMode = false) => {
-  return isDarkMode ? darkTheme : lightTheme;
-// 1. Garden Theme: Soft greens and earthy colors
+// Garden theme: soft greens and earthy neutrals
 export const gardenTheme = {
   colors: {
     background: "#F3F7F0",
@@ -87,7 +87,7 @@ export const gardenTheme = {
   typography: lightTheme.typography,
 };
 
-// 2. Tropical Theme: Ocean blues and warm coral colors
+// Tropical theme: ocean blues and warm coral accents
 export const tropicalTheme = {
   colors: {
     background: "#FFF7EF",
@@ -107,7 +107,7 @@ export const tropicalTheme = {
   typography: lightTheme.typography,
 };
 
-// 3. Industrial Theme: Dark slate and cool blue colors
+// Industrial theme: dark slate and cool steel-blue accents
 export const industrialTheme = {
   colors: {
     background: "#20262E",
@@ -127,9 +127,8 @@ export const industrialTheme = {
   typography: lightTheme.typography,
 };
 
-// Returns the appropriate theme based on a theme name string (or legacy boolean).
+// Returns the matching theme object by name (or legacy boolean isDarkMode flag)
 export const getTheme = (themeName = "light") => {
-  // Maintain backwards compatibility with screens passing isDarkMode (boolean)
   if (typeof themeName === "boolean") {
     return themeName ? darkTheme : lightTheme;
   }
