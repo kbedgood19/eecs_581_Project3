@@ -1,24 +1,16 @@
 // File: app/screens/EditMediaScreen.js
 // Purpose: Allows users to edit, update, and delete media items, including photos, ratings, and reviews.
-// Authors: Sabelli Antebi Delmas, Marie Biernacki, Ximena Bustos, Lauren Lee, Jaydine Stiles
+// Authors: Sabelli Antebi Delmas, Marie Biernacki, Ximena Bustos, Lauren Lee, Jaydine Stiles, Greeshma Kunduri
 // External Sources: Gemini (Code Template)
-
 
 import * as ImagePicker from 'expo-image-picker'; //open the photo library
 import { File, Paths } from 'expo-file-system'; //save photos on the phone
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, Alert, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity, Image } from 'react-native';
 
-
-// SPRINT 3 (Lauren)- REQUIREMENT 12
-// PSEUDOCODE (IMPORTS):
-// 2. IMPORT useTheme from '../styles/ThemeContext'
 import { useTheme } from '../styles/ThemeContext';
 import CustomButton from '../components/CustomButton';
-
 import { Star } from 'lucide-react-native'; //star icons for the rating
-
-
 
 import { getMediaItemById, updateMediaItem, deleteMediaItem, getMediaCatalog, checkDuplicateMedia } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
@@ -40,17 +32,6 @@ const FORMAT_MAP = {
 };
 const STAR_COLOR = '#F5B400'; //gold color for the stars
 
-
-// SPRINT 3 (Ximena) - VERIFY INPUT
-// PSEUDOCODE (VALIDATION CONSTANTS & HELPERS):
-// 1. DEFINE the same input limit constants used in AddMediaScreen:
-//    - MIN_RELEASE_YEAR (e.g., 1000)
-//    - MAX_RELEASE_YEAR (current year + 1)
-//    - MAX_TITLE_LENGTH (e.g., 150)
-//    - MAX_CREATOR_LENGTH (e.g., 100)
-//    - MAX_REVIEW_LENGTH (e.g., 500)
-// 2. DEFINE the same text normalization helper (trim + collapse repeated internal spaces)
-//    - Note: Keep numbers and punctuation allowed in titles and creator names
 const MIN_RELEASE_YEAR = 1000;
 const MAX_RELEASE_YEAR = new Date().getFullYear() + 1;
 const MAX_TITLE_LENGTH = 150;
@@ -69,15 +50,9 @@ const toTitleCase = (value) => {
   });
 };
 
-
 export default function EditMediaScreen({ route, navigation }) {
-    // SPRINT 3 (Lauren) - REQUIREMENT 12
-    // PSEUDOCODE (CONNECT TO GLOBAL THEME):
-    // 1. CALL the ThemeContext hook to retrieve the active theme object
-    // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
     const { theme } = useTheme();
     const styles = createStyles(theme);
-
 
     const { mediaId } = route.params;
 
@@ -88,11 +63,9 @@ export default function EditMediaScreen({ route, navigation }) {
     const [releaseYear, setReleaseYear] = useState('');
     const [mediaType, setMediaType] = useState('');
 
-    
     const [rating, setRating] = useState(null); //1 to 5 stars, null means no rating yet
-    
     const [review, setReview] = useState(''); //written review
-    
+
     // Subtype fields
     const [director, setDirector] = useState('');
     const [author, setAuthor] = useState('');
@@ -100,47 +73,38 @@ export default function EditMediaScreen({ route, navigation }) {
     const [developer, setDeveloper] = useState('');
 
     const [isLoading, setIsLoading] = useState(true);
-
-    
     const [photoUri, setPhotoUri] = useState(null); //store the selected photo's location
-
-
-    
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
         async function loadMediaDetails() {
             try {
                 const item = await getMediaItemById(mediaId);
-                
+
                 // Logs exactly what was fetched so you can verify in your VS Code terminal
                 console.log(`\n=== LOADING ITEM ID ${mediaId} INTO EDIT SCREEN ===`);
-                console.log(item); 
-                
+                console.log(item);
+
                 if (item) {
                     setTitle(item.title || '');
                     setGenre(item.genre || '');
                     setFormat(item.format_name && item.format_name !== 'Unspecified' ? item.format_name : '');
                     setMediaType(item.type_name || '');
-                    
+
                     // Explicit null checks ensure numbers parse correctly
                     setReleaseYear(item.releaseYear != null ? item.releaseYear.toString() : '');
-                    
+
                     // Explicit null checks for all subtypes
                     setDirector(item.director != null ? item.director : '');
                     setAuthor(item.author != null ? item.author : '');
                     setArtist(item.artist != null ? item.artist : '');
                     setDeveloper(item.developer != null ? item.developer : '');
 
-                
                     // update the photo URI state variable so the existing image loads.
                     setPhotoUri(item.photo_uri || null); //load the item's existing photo
 
-                    
                     if (item.rating != null) setRating(Number(item.rating)); //load the saved rating
-                    
                     if (item.review != null) setReview(item.review); //load the saved review
-
                 }
             } catch (error) {
                 console.error("Failed to load item:", error);
@@ -152,7 +116,6 @@ export default function EditMediaScreen({ route, navigation }) {
         loadMediaDetails();
     }, [mediaId]);
 
-    
     const pickPhoto = async () => {
         try {
             const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(); //request photo access
@@ -184,33 +147,6 @@ export default function EditMediaScreen({ route, navigation }) {
         }
     };
 
-
-
-    // SPRINT 3 (Ximena) - VERIFY INPUT
-    // PSEUDOCODE (FULL FORM VALIDATION BEFORE UPDATING):
-    // 1. IF isSaving is true, RETURN early
-    // 2. NORMALIZE title (trim + collapse extra spaces), trimmedYear, trimmedReview, and the active subtype field
-    // 3. REQUIRED FIELDS CHECK:
-    //    - Verify normalizedTitle, genre, format, and trimmedYear are all non-empty
-    //    - (Note: legacy items saved as 'Unspecified' load with format='', so requiring format prompts the user to select a real format)
-    //    - IF any are missing, show an Alert listing the missing fields and return
-    // 4. VALID OPTION CHECK:
-    //    - Verify genre exists in (GENRE_MAP[mediaType] || [])
-    //    - Verify format exists in (FORMAT_MAP[mediaType] || [])
-    // 5. STRICT RELEASE YEAR CHECK (replaces the loose parseInt check below):
-    //    - Verify trimmedYear matches ONLY 4 numeric digits (e.g., /^\d{4}$/) so "2024abc", "2024.5", or "-2024" fail
-    //    - Parse to integer and verify MIN_RELEASE_YEAR <= yearInt <= MAX_RELEASE_YEAR
-    //    - IF invalid, show an Alert stating the valid year range and return
-    // 6. LENGTH CHECKS:
-    //    - IF normalizedTitle exceeds MAX_TITLE_LENGTH, show an Alert and return
-    //    - IF the active subtype field (director/author/artist/developer) exceeds MAX_CREATOR_LENGTH, show an Alert and return
-    //    - IF trimmedReview exceeds MAX_REVIEW_LENGTH, show an Alert and return (blank reviews must remain allowed)
-    // 7. DEFENSIVE RATING CHECK:
-    //    - IF rating is not null, verify it is a whole number between 1 and 5
-    // 8. PASS normalizedTitle, trimmedReview, and normalized subtypeData into checkDuplicateMedia() and updateMediaItem()
-    // 9. MANAGE isSaving:
-    //    - Set isSaving(true) before the async try block
-    //    - Reset isSaving(false) on errors, on duplicate Alert "Cancel", and after saveChanges finishes
     const handleSave = async () => {
         if (isSaving) return;
 
@@ -290,22 +226,19 @@ export default function EditMediaScreen({ route, navigation }) {
             developer: mediaType === 'VideoGame' ? cleanDeveloper : '',
             format: format
         };
-        
+
         setIsSaving(true);
 
         try {
-
-            
             // retrieve currently authenticated user from supabase
             const { data: { user }, error: userError } = await supabase.auth.getUser();
-            
+
             if (userError || !user) {
                 setIsSaving(false);
                 Alert.alert('Authentication Error', 'You must be logged in to save media.');
                 return;
             }
 
-            
             // Checks whether another item with this title already exists
             const duplicate = await checkDuplicateMedia(
                 user.id,
@@ -380,35 +313,31 @@ export default function EditMediaScreen({ route, navigation }) {
                     style: "destructive",
                     onPress: async () => {
                         try {
-                            
-                            // Marie: SUPABASE INTEGRATION
                             const { data: { user }, error: userError } = await supabase.auth.getUser();
 
                             if (userError || !user) {
                                 Alert.alert("Authentication Error", "You must be logged in to delete media.");
                                 return;
                             }
-                            
+
                             // Call the database function
                             await deleteMediaItem(mediaId);
 
                             // Log the deletion confirmation
                             console.log(`\n=== ITEM DELETED: ID ${mediaId} ===`);
-                            
-                        
+
                             // Fetch the updated database for the logged-in user and log it to the terminal
                             const updatedCatalog = await getMediaCatalog(user.id);
                             console.log("Updated Database Catalog:");
                             console.log(JSON.stringify(updatedCatalog, null, 2));
                             console.log("===================================\n");
 
-
                             // Navigate back after successful deletion
-                            navigation.goBack(); 
+                            navigation.goBack();
 
-                         } catch (error) {
-                                console.error("Failed to delete item:", error);
-                                Alert.alert("Error", "Could not delete the item from the database.");
+                        } catch (error) {
+                            console.error("Failed to delete item:", error);
+                            Alert.alert("Error", "Could not delete the item from the database.");
                         }
                     }
                 }
@@ -419,9 +348,6 @@ export default function EditMediaScreen({ route, navigation }) {
     if (isLoading) {
         return (
             <View style={styles.centerContainer}>
-                {/* SPRINT 3 (Lauren) - REQUIREMENT 12
-                    PSEUDOCODE (INLINE THEME REFERENCE):
-                    Update ActivityIndicator color below to use the active theme's primary color */}
                 <ActivityIndicator size="large" color={theme.colors.primary} />
             </View>
         );
@@ -429,28 +355,7 @@ export default function EditMediaScreen({ route, navigation }) {
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        
-            {/* SPRINT 3 (Lauren) - REQUIREMENT 12
-                PSEUDOCODE (INLINE THEME REFERENCES):
-                Update every TextInput placeholderTextColor below to read from the active theme object
-                retrieved from ThemeContext instead of lightTheme */}
-        
-            
-            {/* SPRINT 3 (Ximena) - VERIFY INPUT
-                PSEUDOCODE (UI INPUT CONSTRAINTS & CLEANUP):
-                1. ADD keyboardShouldPersistTaps="handled" to the ScrollView above
-                2. ADD maxLength props to TextInputs:
-                   - Title -> MAX_TITLE_LENGTH
-                   - Release Year -> 4, AND inside onChangeText strip non-digit characters (replace /[^0-9]/g with '') before calling setReleaseYear
-                   - Director, Author, Artist, Developer -> MAX_CREATOR_LENGTH
-                   - Review -> MAX_REVIEW_LENGTH
-                3. OPTIONAL: Display a small character counter below the Review TextInput (e.g., "{review.length} / {MAX_REVIEW_LENGTH}")
-                4. WHILE isSaving is true, prevent pressing "Save Changes" again (e.g., update title to "Saving..." or show loading state)
-                5. MINOR TEXT FIX: In confirmDelete above, fix "Are you sure want to..." -> "Are you sure you want to..." */}
-
             <Text style={styles.header}>Edit {mediaType}</Text>
-            
-            
 
             <TouchableOpacity
                 style={styles.photoPicker}
@@ -601,7 +506,6 @@ export default function EditMediaScreen({ route, navigation }) {
                 </>
             )}
 
-           
             <Text style={styles.label}>Rating</Text>
             <View style={styles.starRow}>
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -632,13 +536,12 @@ export default function EditMediaScreen({ route, navigation }) {
                 maxLength={MAX_REVIEW_LENGTH}
             />
 
-
             <View style={styles.buttonContainer}>
                 <CustomButton
                     title={isSaving ? "Saving..." : "Save Changes"}
                     onPress={handleSave}
                 />
-                <View style={{ height: 10 }} /> 
+                <View style={{ height: 10 }} />
                 <CustomButton
                     title="Delete Item"
                     onPress={confirmDelete}
@@ -648,13 +551,6 @@ export default function EditMediaScreen({ route, navigation }) {
     );
 }
 
-
-
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
-// 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
-// 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
-// 3. Verify activeChipText maintains readable contrast on all 5 themes (e.g., theme.colors.surface or '#FFFFFF')
 const createStyles = (theme) => StyleSheet.create({
     photoPicker: {
         alignItems: 'center',
@@ -682,8 +578,8 @@ const createStyles = (theme) => StyleSheet.create({
         marginTop: 8,
         textAlign: 'center',
     },
-    container: { 
-        flex: 1, 
+    container: {
+        flex: 1,
         backgroundColor: theme.colors.background,
     },
     scrollContent: {
@@ -696,9 +592,9 @@ const createStyles = (theme) => StyleSheet.create({
         alignItems: 'center',
         backgroundColor: theme.colors.background,
     },
-    header: { 
-        fontSize: theme.typography.title, 
-        fontWeight: 'bold', 
+    header: {
+        fontSize: theme.typography.title,
+        fontWeight: 'bold',
         color: theme.colors.text,
         marginBottom: theme.spacing.lg,
         textAlign: 'center',
@@ -711,10 +607,10 @@ const createStyles = (theme) => StyleSheet.create({
         marginBottom: 6,
         marginLeft: 4
     },
-    input: { 
-        width: '100%', 
-        padding: theme.spacing.md, 
-        borderWidth: 1, 
+    input: {
+        width: '100%',
+        padding: theme.spacing.md,
+        borderWidth: 1,
         borderColor: theme.colors.border,
         borderRadius: theme.radius.md,
         backgroundColor: theme.colors.surface,
@@ -747,14 +643,14 @@ const createStyles = (theme) => StyleSheet.create({
         color: theme.colors.secondaryText,
     },
     activeChipText: {
-        color: theme.colors.surface, // MARIE: changed to theme.colors.surface
+        color: theme.colors.surface,
         fontWeight: '600',
     },
     starRow: {
-    flexDirection: 'row',
-    gap: 8, //space between stars
-    marginBottom: theme.spacing.lg,
-    marginLeft: 4
+        flexDirection: 'row',
+        gap: 8, //space between stars
+        marginBottom: theme.spacing.lg,
+        marginLeft: 4
     },
     reviewInput: {
         minHeight: 100, //taller box for longer reviews
