@@ -65,6 +65,8 @@ export const darkTheme = {
   typography: lightTheme.typography,
 };
 
+export const getTheme = (isDarkMode = false) => {
+  return isDarkMode ? darkTheme : lightTheme;
 // 1. Garden Theme: Soft greens and earthy colors
 export const gardenTheme = {
   colors: {

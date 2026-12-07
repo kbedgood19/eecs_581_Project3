@@ -1,4 +1,7 @@
-
+// File: app/database/supabaseController.js
+// Purpose: Handles Supabase database operations for media items, including adding, retrieving, updating, and deleting records.
+// Authors: Kaitlyn Bedgood, Marie Biernacki, Jaydine Stiles
+// External Sources: Gemini (Code Template)
 import { supabase } from './supabase';
 
 
@@ -32,7 +35,7 @@ export async function getMediaCatalog(
         throw error;
     }
 
-    // Marie: SUPABASE INTEGRATION
+    
     let results = data.map(item => {
         const feedback = Array.isArray(item.UserFeedback)
             ? item.UserFeedback[0]
@@ -61,7 +64,7 @@ export async function getMediaCatalog(
         results = results.filter(item => item.type_name === dbType);
     }
 
-    // Marie: FORMAT INTEGRATION
+    
     if (formatFilter !== 'All') {
         results = results.filter(
             item => item.format_name?.toLowerCase() === formatFilter.toLowerCase()
@@ -113,7 +116,7 @@ export async function addMediaItem(
         type = data;
     }
 
-    // FORMAT INTEGRATION
+    
     // use the selected format or fall back to Unspecified
     const formatName = subtypeData?.format || 'Unspecified';
 
@@ -189,7 +192,7 @@ export async function addMediaItem(
         if (error) throw error;
     }
 
-    // Marie: added const hasRating and hasReview to ensure empty strings or 0 dont cause an error
+    
     const hasRating = rating !== null && rating !== undefined && rating > 0;
     const hasReview = typeof review === 'string' && review.trim() !== '';
    
@@ -209,7 +212,6 @@ export async function addMediaItem(
     return newId;
 }
 
-// Marie: check for duplicate media when adding an item
 export async function checkDuplicateMedia(userId, title, typeName) {
     const normalizedTitle = title.trim().toLowerCase();
 
@@ -238,7 +240,7 @@ export async function checkDuplicateMedia(userId, title, typeName) {
     return duplicate ? { id: duplicate.id, copy_number: duplicate.copy_number } : null;
 }
 
-// Marie: SUPABASE INTEGRATION
+
 export async function getMediaItemById(id) {
     const { data, error } = await supabase
         .from('MediaItem')
@@ -293,7 +295,7 @@ export async function getMediaItemById(id) {
     };
 }
 
-// Marie: SUPABASE INTEGRATION
+
 export async function updateMediaItem(
     id,
     title,
@@ -415,7 +417,6 @@ export async function updateMediaItem(
     }
 }
 
-// Marie: SUPABASE INTEGRATION
 export async function deleteMediaItem(id) {
     // 1. delete from child tables first to satisfy foreign key constraints
     const childTables = ['Movie', 'Book', 'Music', 'VideoGame', 'UserFeedback'];
@@ -438,7 +439,7 @@ export async function deleteMediaItem(id) {
     if (itemError) throw itemError;
 }
 
-// SPRINT 3 (Jaydine) - function to get the Favorite Media list
+
 export async function getFavoriteMedia(
     userId,
     searchQuery = '',
@@ -447,13 +448,7 @@ export async function getFavoriteMedia(
     formatFilter = 'All'
 ) {
     
-    // SPRINT 3 (Jaydine) - REQUIREMENT 13
-    // PSEUDOCODE (GET FAVORITES - REQ 13.1):
-    // 1. Call getMediaCatalog(userId, searchQuery, filterType, sortBy, formatFilter)
-    // 2. Filter the returned array so ONLY items with rating !== null && rating >= 5 are kept
-    // 3. Return the filtered array
-
-    // TODO: replace placeholder below using the pseudocode above
+    
     const items = await getMediaCatalog(userId, searchQuery, filterType, sortBy, formatFilter);
     return items.filter(item => item.rating === 5); // keep only five-star items
 }

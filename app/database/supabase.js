@@ -1,3 +1,8 @@
+// File: app/database/supabase.js
+// Purpose: Configures and exports the Supabase client for the application.
+// Authors: Kaitlyn Bedgood
+// External Sources: Gemini (Code Template)
+
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';

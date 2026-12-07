@@ -22,11 +22,10 @@ import {
 import { Search } from 'lucide-react-native';
 
 
-// SPRINT 3 (Marie): connect to global theme context for requirement 12
-// IMPORT useTheme from '../styles/ThemeContext'
+
 import { useTheme } from '../styles/ThemeContext';
 
-// Marie: SUPABASE INTEGRATION
+
 import { getMediaCatalog } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
 
@@ -57,12 +56,12 @@ export default function CollectionScreen({ navigation, route }) {
 
     const filters = ['All', 'Movies', 'Music', 'Books', 'Video Games'];
 
-    // Marie: FORMAT FILTER FIX - dynamically tie format chips to the active media type
+    
     const formatOptions = activeFilter !== 'All'
         ? ['All', ...(FORMAT_MAP[activeFilter] || []), 'Unspecified']
         : [];
 
-    // Marie: FORMAT FILTER FIX - reset format filter when switching media types
+    
     const handleFilterChange = (filter) => {
         setActiveFilter(filter);
         setFormatFilter('All');
@@ -72,11 +71,11 @@ export default function CollectionScreen({ navigation, route }) {
     useFocusEffect(
         useCallback(() => {
             let isActive = true;
-
+            // Fetch the current user's media collection using the selected filters.
             async function loadMedia() {
                 setIsLoading(true);
                 try {
-                    // Marie: SUPABASE INTEGRATION
+                    
                     const { data: { user }, error: userError } = await supabase.auth.getUser();
 
                     if (userError || !user) {
@@ -87,7 +86,7 @@ export default function CollectionScreen({ navigation, route }) {
                         return;
                     }
 
-                    // SUPABASE INTEGRATION
+                    
                     const data = await getMediaCatalog(
                         user.id,
                         searchQuery,
@@ -262,8 +261,7 @@ export default function CollectionScreen({ navigation, route }) {
                 </ScrollView>
             </View>
 
-            {/* FORMAT FILTER */}
-            {/* Marie: only show physical format filters when a specific media type is selected */}
+            
             {activeFilter !== 'All' && (
                 <View style={styles.filterSection}>
                     <Text style={styles.sectionLabel}>Format:</Text>

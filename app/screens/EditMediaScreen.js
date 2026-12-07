@@ -1,7 +1,9 @@
 // File: app/screens/EditMediaScreen.js
-// Purpose: Valid destination target for editing media details with functional backward navigation.
+// Purpose: Allows users to edit, update, and delete media items, including photos, ratings, and reviews.
+// Authors: Sabelli Antebi Delmas, Marie Biernacki, Ximena Bustos, Lauren Lee, Jaydine Stiles
+// External Sources: Gemini (Code Template)
 
-// SPRINT 2 TODO (Jaydine): Import the Expo image picker, file system, and Image components.
+
 import * as ImagePicker from 'expo-image-picker'; //open the photo library
 import { File, Paths } from 'expo-file-system'; //save photos on the phone
 import React, { useState, useEffect } from 'react';
@@ -17,8 +19,7 @@ import CustomButton from '../components/CustomButton';
 import { Star } from 'lucide-react-native'; //star icons for the rating
 
 
-// Marie: SUPABASE INTEGRATION
-// SPRINT 2 (Ximena): Also import checkDuplicateMedia from '../database/supabaseController'
+
 import { getMediaItemById, updateMediaItem, deleteMediaItem, getMediaCatalog, checkDuplicateMedia } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
 
@@ -30,7 +31,6 @@ const GENRE_MAP = {
     VideoGame: ['Action', 'RPG', 'Shooter', 'Strategy', 'Sports', 'Puzzle', 'Platformer']
 };
 
-// FORMAT INTEGRATION
 // physical format options mapped by media type
 const FORMAT_MAP = {
     Movie: ['DVD', 'Blu-ray', '4K UHD', 'VHS'],
@@ -88,9 +88,9 @@ export default function EditMediaScreen({ route, navigation }) {
     const [releaseYear, setReleaseYear] = useState('');
     const [mediaType, setMediaType] = useState('');
 
-    // SPRINT 2 (Sabelli): Declare a state variable for 'rating' (default to null)
+    
     const [rating, setRating] = useState(null); //1 to 5 stars, null means no rating yet
-    // SPRINT 2 (Sabelli): Declare a state variable for 'review' (default to empty string)
+    
     const [review, setReview] = useState(''); //written review
     
     // Subtype fields
@@ -101,15 +101,11 @@ export default function EditMediaScreen({ route, navigation }) {
 
     const [isLoading, setIsLoading] = useState(true);
 
-    // SPRINT 2 (Jaydine): Declare a state variable to hold the photo URI.
+    
     const [photoUri, setPhotoUri] = useState(null); //store the selected photo's location
 
 
-    // SPRINT 3 (Ximena) - VERIFY INPUT
-    // PSEUDOCODE (DOUBLE-SUBMIT GUARD STATE):
-    // 1. ADD an isSaving boolean state (default false) to prevent rapid taps on "Save Changes" from firing duplicate updates
     
-    // Prevents multiple update submissions
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
@@ -136,13 +132,13 @@ export default function EditMediaScreen({ route, navigation }) {
                     setArtist(item.artist != null ? item.artist : '');
                     setDeveloper(item.developer != null ? item.developer : '');
 
-                    // SPRINT 2 TODO (Jaydine): If item.photo_uri exists, 
+                
                     // update the photo URI state variable so the existing image loads.
                     setPhotoUri(item.photo_uri || null); //load the item's existing photo
 
-                    // SPRINT 2 TODO (Sabelli): Check if item.rating exists. If so, update your rating state.
+                    
                     if (item.rating != null) setRating(Number(item.rating)); //load the saved rating
-                    // SPRINT 2 TODO (Sabelli): Check if item.review exists. If so, update your review state.
+                    
                     if (item.review != null) setReview(item.review); //load the saved review
 
                 }
@@ -156,7 +152,7 @@ export default function EditMediaScreen({ route, navigation }) {
         loadMediaDetails();
     }, [mediaId]);
 
-    // SPRINT 2 (Jaydine): Implement the same asynchronous image picker function used in AddMediaScreen here.
+    
     const pickPhoto = async () => {
         try {
             const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(); //request photo access
@@ -299,7 +295,7 @@ export default function EditMediaScreen({ route, navigation }) {
 
         try {
 
-            // Marie: SUPABASE INTEGRATION
+            
             // retrieve currently authenticated user from supabase
             const { data: { user }, error: userError } = await supabase.auth.getUser();
             
@@ -309,23 +305,6 @@ export default function EditMediaScreen({ route, navigation }) {
                 return;
             }
 
-            // SPRINT 2 (Ximena): Rewrite the save flow below to handle duplicate checking.
-            // Note: 'photoUri', 'rating', and 'review' state variables will be added by Jaydine and Sabelli.
-            // You MUST include them as the 7th, 8th, and 9th arguments in your update calls!
-            // Argument order: (id, title, genre, releaseYear, typeName, subtypeData, photoUri, rating, review)
-
-            // 1. Await checkDuplicateMedia(user.id, title.trim(), mediaType).
-            
-            // 2. IF duplicate found AND duplicate.id !== mediaId:
-            //   a. Trigger Alert.alert("Duplicate Found", "Another item with this title already exists.")
-            //   b. Add "Cancel" button (aborts update)
-            //   c. Add "Update Anyway" button. Inside its onPress:
-            //      - Await updateMediaItem(mediaId, title.trim(), genre, yearInt, mediaType, subtypeData, photoUri, rating, review)
-            //      - Navigate goBack().
-
-            // 3. ELSE (no duplicate found, or the match is this exact item):
-            //      - Await updateMediaItem(mediaId, title.trim(), genre, yearInt, mediaType, subtypeData, photoUri, rating, review)
-            //      - Show success alert and navigate goBack().
             
             // Checks whether another item with this title already exists
             const duplicate = await checkDuplicateMedia(
@@ -416,7 +395,7 @@ export default function EditMediaScreen({ route, navigation }) {
                             // Log the deletion confirmation
                             console.log(`\n=== ITEM DELETED: ID ${mediaId} ===`);
                             
-                            // SUPABASE INTEGRATION
+                        
                             // Fetch the updated database for the logged-in user and log it to the terminal
                             const updatedCatalog = await getMediaCatalog(user.id);
                             console.log("Updated Database Catalog:");
@@ -471,8 +450,7 @@ export default function EditMediaScreen({ route, navigation }) {
 
             <Text style={styles.header}>Edit {mediaType}</Text>
             
-            {/* SPRINT 2 (Jaydine): Insert the touchable image picker UI here. */}
-            {/* Ensure it displays the currently saved photo URI state so the user sees their existing image! */}
+            
 
             <TouchableOpacity
                 style={styles.photoPicker}
@@ -623,9 +601,7 @@ export default function EditMediaScreen({ route, navigation }) {
                 </>
             )}
 
-            {/* SPRINT 2 (Sabelli): Insert your Star Rating UI and multiline TextInput here. */}
-            {/* Ensure they display the currently saved rating and review state variables so the user sees their existing feedback! */}
-
+           
             <Text style={styles.label}>Rating</Text>
             <View style={styles.starRow}>
                 {[1, 2, 3, 4, 5].map((star) => (
