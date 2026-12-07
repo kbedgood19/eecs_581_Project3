@@ -61,10 +61,7 @@ const toTitleCase = (value) => {
 
 export default function AddMediaScreen({ navigation }) {
     
-    // SPRINT 3 (Lauren) - REQUIREMENT 12
-    // PSEUDOCODE (CONNECT TO GLOBAL THEME):
-    // 1. CALL the ThemeContext hook to retrieve the active theme object
-    // 2. GENERATE the screen's styles object by passing the active theme into createStyles()
+    
     const { theme } = useTheme();
     const styles = createStyles(theme);
     
@@ -124,36 +121,6 @@ export default function AddMediaScreen({ navigation }) {
             Alert.alert('Photo Error', 'Could not attach the photo. Please try again.');
         }
     };
-
-
-    // SPRINT 3 (Ximena) - VERIFY INPUT
-    // PSEUDOCODE (FULL FORM VALIDATION BEFORE SAVING):
-    // 1. IF isSaving is true, RETURN early to prevent duplicate submissions
-    // 2. NORMALIZE title (trim + collapse extra spaces), trimmedYear, trimmedReview, and the subtype fields
-    // 3. REQUIRED FIELDS CHECK:
-    //    - Verify normalizedTitle, mediaType, genre, format, and trimmedYear are all non-empty
-    //    - (Including format prevents items from silently saving as 'Unspecified' and missing format filters)
-    //    - IF any are missing, show a clear Alert listing what is required and return
-    // 4. VALID OPTION CHECK:
-    //    - Verify mediaType exists in MEDIA_TYPES
-    //    - Verify genre exists in GENRE_MAP[mediaType]
-    //    - Verify format exists in FORMAT_MAP[mediaType]
-    // 5. STRICT RELEASE YEAR CHECK (replaces the loose parseInt check below):
-    //    - Verify trimmedYear contains ONLY 4 numeric digits (e.g., regex /^\d{4}$/) so values like "2024abc", "2024.5", or "-2024" are rejected
-    //    - Parse to integer and verify MIN_RELEASE_YEAR <= yearInt <= MAX_RELEASE_YEAR
-    //    - IF invalid, show an Alert stating the valid year range and return
-    // 6. LENGTH CHECKS:
-    //    - IF normalizedTitle exceeds MAX_TITLE_LENGTH, show an Alert and return
-    //    - IF the active subtype field (director/author/artist/developer) exceeds MAX_CREATOR_LENGTH, show an Alert and return
-    //    - IF trimmedReview exceeds MAX_REVIEW_LENGTH, show an Alert and return (blank reviews must remain allowed)
-    // 7. DEFENSIVE RATING CHECK:
-    //    - IF rating is not null, verify it is a whole number between 1 and 5
-    // 8. CLEAN SUBTYPE PAYLOAD:
-    //    - Build subtypeData using ONLY the active mediaType's normalized creator field (set unrelated creator fields to '')
-    //    - Pass normalizedTitle and trimmedReview into checkDuplicateMedia() and addMediaItem()
-    // 9. MANAGE isSaving:
-    //    - Set isSaving(true) before the async try block
-    //    - Reset isSaving(false) in error paths, when the user taps "Cancel" on the duplicate Alert, and after saveItem finishes
 
     const handleSave = async () => {
         if (isSaving) return;
@@ -321,25 +288,6 @@ export default function AddMediaScreen({ navigation }) {
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
            
-           {/* SPRINT 3 (Lauren) - REQUIREMENT 12
-                PSEUDOCODE (INLINE THEME REFERENCES):
-                Update every inline reference to lightTheme in the JSX below (all TextInput
-                placeholderTextColor props and the "Please select a Media Type first." helper texts)
-                to read from the active theme object retrieved from ThemeContext */}
-           
-
-            {/* SPRINT 3 (Ximena) - VERIFY INPUT
-                PSEUDOCODE (UI INPUT CONSTRAINTS & CLEANUP):
-                1. ADD keyboardShouldPersistTaps="handled" to the ScrollView above so tapping buttons while keyboard is open works cleanly
-                2. ADD maxLength props to TextInputs:
-                   - Title -> MAX_TITLE_LENGTH
-                   - Release Year -> 4, AND inside onChangeText strip any non-digit characters (replace /[^0-9]/g with '') before calling setReleaseYear
-                   - Director, Author, Artist, Developer -> MAX_CREATOR_LENGTH
-                   - Review -> MAX_REVIEW_LENGTH
-                3. ON Media Type chip onPress: ALSO clear director, author, artist, and developer states when switching types
-                   so previously typed values for another media type do not linger in state
-                4. OPTIONAL: Display a small character counter below the Review TextInput (e.g., "{review.length} / {MAX_REVIEW_LENGTH}")
-                5. WHILE isSaving is true, prevent pressing "Save Item" again (e.g., change button title to "Saving..." or show loading state) */}
 
             <Text style={styles.header}>Add New Media</Text>
 
@@ -561,11 +509,7 @@ export default function AddMediaScreen({ navigation }) {
 }
 
 
-// SPRINT 3 (Lauren) - REQUIREMENT 12
-// PSEUDOCODE (CONVERT STATIC STYLES TO DYNAMIC THEME):
-// 1. WRAP StyleSheet.create(...) below inside a createStyles(theme) function
-// 2. REPLACE every reference to lightTheme inside this stylesheet with the theme parameter
-// 3. Verify activeChipText maintains readable contrast on all 5 themes (e.g., theme.colors.surface or '#FFFFFF')
+
 const createStyles = (theme) => StyleSheet.create({
     photoPicker: {
         alignItems: 'center',
