@@ -59,9 +59,6 @@ const toTitleCase = (value) => {
   });
 };
 
-
-const STAR_COLOR = '#F5B400'; //gold color for the stars -sa
-
 export default function AddMediaScreen({ navigation }) {
     
     // SPRINT 3 (Lauren) - REQUIREMENT 12
