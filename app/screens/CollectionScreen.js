@@ -29,7 +29,7 @@ import { useTheme } from '../styles/ThemeContext';
 import { getMediaCatalog } from '../database/supabaseController';
 import { supabase } from '../database/supabase';
 
-// Marie: FORMAT FILTER - physical format options mapped by collection media type filter
+// Physical format options mapped by collection media type
 const FORMAT_MAP = {
     Movies: ['DVD', 'Blu-ray', '4K UHD', 'VHS'],
     Books: ['Hardcover', 'Paperback'],
@@ -39,7 +39,6 @@ const FORMAT_MAP = {
 
 export default function CollectionScreen({ navigation, route }) {
     
-    // SPRINT 3 (Marie): retrieve active theme and dark flag from ThemeContext
     const { theme, isDark } = useTheme();
     const styles = createStyles(theme);
 
@@ -181,7 +180,7 @@ export default function CollectionScreen({ navigation, route }) {
 
     return (
         <View style={styles.container}>
-            {/* SPRINT 3 (Marie): status bar follows global ThemeContext */}
+            
             <StatusBar
                 barStyle={isDark ? "light-content" : "dark-content"}
                 backgroundColor={theme.colors.statusBar}
@@ -215,7 +214,7 @@ export default function CollectionScreen({ navigation, route }) {
                                 styles.filterChip,
                                 activeFilter === filter && styles.activeFilterChip
                             ]}
-                            onPress={() => handleFilterChange(filter)} // SPRINT 3 (Marie): handleFilterChange function needed
+                            onPress={() => handleFilterChange(filter)} 
                             activeOpacity={0.7}
                         >
                             <Text style={[
